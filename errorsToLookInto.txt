@@ -35,12 +35,16 @@ from the 9 region because that one would make the combination at 10 impossible.
 
 Errors/Problems: 
 
+Something about these lines in findSingleCellDominoes don't sit right with me (but it breaks Nov 12, 2026 Hard if you remove them)
+    if(set2.size < set.size && set2.isSubsetOf(set))
+        continue nextSet;
+
 Show the placeholder dominoes from the implied placements in the alternate paths. To do this, return an array of the foundPlacements after each placement? (done?)
 
 Show the purple and yellow highlighted cells from the alternate paths (including the implied placements on the altenrate paths)
 
 Show highlight around which square the red implied dominoes are placed. Explain whether they are placed using the oneDomino or oneArea rule
-Fix issue of original border going away from regions/cages.
+Fix issue of original border going away from regions/cages after green is applied.
 Placeholder cells disappearing on guesses. (e.g., check Nov. 23, 2026 Medium)
 Fix errors of back on first entry and forward on last.
 Rearrange next and back buttons.
@@ -49,6 +53,14 @@ Don't await solve in getPuzzle so that you can see the puzzle immediately. show 
 
 If you open the console and it takes up space, when you solve another puzzle, it messes up the position of the badges. Could this issue be related to scaling? (This issue isn't high prioirty though)
 ** this is more serious: if you switch from Nov 15, 2026 hard to Nov 12, 2026 hard (as one example) it messes up the position of the badges. Console was never opened.
+
+Nov. 28, 2026 Hard:
+I don't understand how it figures out the structure from this all directions implied thing. 
+
+November 13, 2026 Hard:
+- breaks after the improvement to findSingleCellDominoes.
+- Need to place down something if it is obviously known instead of running runUpdate in findSingleCellDominoes.js
+otherwise the solution is too confusing
 
 Oct 30, 2026 Medium:
 When it tries the [2,2] placement in the image, it places [3, 5] in an "impossible" location.
@@ -64,9 +76,6 @@ In the image it is using the [6,6] domino in a position other than one of the tw
 when checking an alternate path. To fix this, if you have a scenario where n cells each have n domino placements and they are exactly
 the same, then you can elimiate those dominoes from other areas. 
 
-November 13, 2026 Hard:
-Need to place down something if it is obviously known instead of running runUpdate in findSingleCellDominoes.js
-otherwise the solution is too confusing.
 
 November 1, 2026 Hard:
 For the first structure dominoes that it gets due to all directions implying the same,

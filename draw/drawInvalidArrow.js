@@ -65,7 +65,7 @@ export const drawArrow = (cell, directions = null) => {
                 arrowsvg.style.transform = "rotate(180deg)";
                 wrapper.style.top = '50%';
                 wrapper.style.left = 0;
-                wrapper.style.transform= "rotate(180deg) translateY(-50%)";
+                wrapper.style.transform= "translateY(-50%)";
                 break;
         }
         cellElement.style.position = 'relative';
