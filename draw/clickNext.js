@@ -28,10 +28,11 @@ const drawHighlightedCellsAndStructure = (additionalCellsThatGiveStructure, oneD
     //     highlightedCellsFromElimination.push(highlightCell(cell.split(',').map(Number), null, 'purple'));
     if (singlePlacementCells)
         drawStructure(singlePlacementCells);
-    for (const json of oneDirectionFromDominoEliminationCells){
-        const {cell, directions} = JSON.parse(json);
-        drawArrow(cell, directions);
-    }
+    if(oneDirectionFromDominoEliminationCells)
+        for (const json of oneDirectionFromDominoEliminationCells){
+            const {cell, directions} = JSON.parse(json);
+            drawArrow(cell, directions);
+        }
 }
 
 export const clickNext = async (direction) => {
@@ -132,7 +133,7 @@ export const clickNext = async (direction) => {
                 }
                 let definitePlacementsCount = 0;
                 putDominoOnBoard(child.value, INCORRECT);
-                drawHighlightedCellsAndStructure(null, [], child.singlePlacementCells)
+                drawHighlightedCellsAndStructure(null, child.oneDirectionFromDominoEliminationCells, child.singlePlacementCells)
 
                 for (const [index, placement] of (child.definitePlacements ?? []).entries()) {
                 //for (const placement of child.definitePlacements ?? []) {
@@ -147,7 +148,7 @@ export const clickNext = async (direction) => {
                     putDominoOnBoard(placement, FOLLOWINGPLACEMENT);
 
                     // retrieve the single placement cells from child.pastSinglePlacementCells
-                    drawHighlightedCellsAndStructure(null, [], child?.pastSinglePlacementCells ? child?.pastSinglePlacementCells[index] : null);
+                    drawHighlightedCellsAndStructure(null, child?.pastOneDirectionFromDominoEliminationCells ? child?.pastOneDirectionFromDominoEliminationCells[index] : null, child?.pastSinglePlacementCells ? child?.pastSinglePlacementCells[index] : null);
                 }
                 // is it possible to have a reason but no cells to highlight?
                 if (child?.reason) {

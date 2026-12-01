@@ -548,12 +548,13 @@ const getNoRepeatDirections = () => {
     }
 }
 
-const reasoningOnlyOneDomino = "Added domino in this position through because it is the only domino that can fit in this particular cell/cells";
+const reasoningOnlyOneDomino = "Added domino in this position because it is the only domino that can fit in this particular cell/cells";
 export let foundDominoes = [];
 const rule_canOnlyBePlacedByOneDomino = (dominoes, silenced = false) => {
     const dominoToPlacements = [];
 
     let pastSinglePlacementCells = [];
+    let pastOneDirectionFromDominoEliminationCells = [];
     let foundAreasAndDominoes = [];
     let possibleDominoPlacementsSmallest = [];
     let possibleDominoPlacementsCurrent = [];
@@ -690,7 +691,7 @@ const rule_canOnlyBePlacedByOneDomino = (dominoes, silenced = false) => {
                 finalSolution.push({ dominoEntry, reasoning: reasoningOnlyOneDomino, singlePlacementCells, additionalCellsThatGiveStructure: null, oneDirectionFromDominoEliminationCells });
                 updateDominoesPerCell(validDomino, [[i, j], otherIndices], indicesToRegion, regions);
             }
-
+            pastOneDirectionFromDominoEliminationCells.push(oneDirectionFromDominoEliminationCells);
             pastSinglePlacementCells.push(singlePlacementCells);
             foundAreasAndDominoes.push(dominoEntry);
             foundDominoes.push(validDomino);
@@ -701,7 +702,7 @@ const rule_canOnlyBePlacedByOneDomino = (dominoes, silenced = false) => {
             indicesToRegion = originalConditionsPointer;
             regions = originalRegionsPointer;
             validCellsToDirections = originalValidCellsToDirectionsValue;
-            return { type: INVALID_ARRANGEMENT, cells: [[i, j]], reason: `No domino can fit in this cell`, lastPlacements: foundAreasAndDominoes };
+            return { type: INVALID_ARRANGEMENT, cells: [[i, j]], reason: `No domino can fit in this cell`, lastPlacements: foundAreasAndDominoes, pastSinglePlacementCells, pastOneDirectionFromDominoEliminationCells };
         }
     }
 
@@ -743,7 +744,7 @@ const rule_canOnlyBePlacedByOneDomino = (dominoes, silenced = false) => {
     indicesToRegion = originalConditionsPointer;
     regions = originalRegionsPointer;
 
-    return { foundPlacements: foundAreasAndDominoes, possiblePlacements: possibleDominoPlacementsSmallest, pastSinglePlacementCells };
+    return { foundPlacements: foundAreasAndDominoes, possiblePlacements: possibleDominoPlacementsSmallest, pastSinglePlacementCells, pastOneDirectionFromDominoEliminationCells };
 }
 
 
@@ -765,7 +766,6 @@ const lookAhead = (leastOptionsPlacement) => {
     let lastAddedToFinalSolution = [];
 
     // to add to lastAddedToFinalSolution at the end???
-    const historicalSinglePlacementCells = [];
 
     class TreeNode {
         constructor(value, parent = null) {
@@ -826,12 +826,12 @@ const lookAhead = (leastOptionsPlacement) => {
         updateStructure(true);
 
         roots[i].singlePlacementCells = Array.from(validCellsToDirections).filter(([cell, directions]) => directions.length === 1);
-        // often, this just adds the same thing to both sides of the tree (since either placement results in the same next placement with min possiblities)
-        // I think I could optimize this...
+        roots[i].oneDirectionFromDominoEliminationCells = oneDirectionFromDominoEliminationCells;
 
         let result = runRules(true) // if any of the rules fail, then this option must not be possible
 
         roots[i].pastSinglePlacementCells = result?.pastSinglePlacementCells;
+        roots[i].pastOneDirectionFromDominoEliminationCells = result?.pastOneDirectionFromDominoEliminationCells;
 
         // I'm resetting some of the values here and some of them elsewhere...
         willBePlaced = originalWillBePlaced;
@@ -883,15 +883,8 @@ const lookAhead = (leastOptionsPlacement) => {
                 }
 
                 const reasoning = `Added domino because all other dominoes are invalid at this cell: ${validOption.cell} (through performing depth ${depth} search) `;
-                // console.log(reasoning);
-                // console.dir(dominoEntry, { depth: null });
-                // need to save the incorrect paths to show why they are wrong.
-                // it's already saved in roots.
-
-
 
                 cellsToDirections.push(structuredClone(validCellsToDirections));
-                //dominoPartCountHistory.push({ ...dominoPartCounts });
 
 
                 foundDominoes.push(validOption.domino);
@@ -923,33 +916,27 @@ const lookAhead = (leastOptionsPlacement) => {
         else {
             if (!canPlaceDomino()) {
                 let currentNode = roots[i];
+                
                 lastAddedToFinalSolution = [];
 
-                do {
-                    const singlePlacementCells = Array.from(validCellsToDirections).filter(([cell, directions]) => directions.length === 1);
-                    lastAddedToFinalSolution.push({ dominoEntry: currentNode.value, reasoning: 'guess', singlePlacementCells, oneDirectionFromDominoEliminationCells });
-                    lastAddedToFinalSolution.push(...currentNode.definitePlacements.map(placement => {
-                        return { dominoEntry: placement, reasoning: reasoningOnlyOneDomino }
-                    }));
-                    currentNode = currentNode.parent;
-                } while (currentNode && !finalSolution.some(entry => entry.dominoEntry?.domino === currentNode.value.domino));
-
-                // lastAddedToFinalSolution.push(...(previousPlacements).map(placement => {
-                //     return {
-                //         dominoEntry: placement,
-                //         reasoning: 'guess'
-                //     }
-                // }));
-
-                lastAddedToFinalSolution.push(...(result?.foundPlacements).map(placement => {
+                lastAddedToFinalSolution.push(...(result?.foundPlacements).map((placement,i) => {
                     return {
                         dominoEntry: placement,
                         reasoning: reasoningOnlyOneDomino,
-                        singlePlacementCells: null,
-                        additionalCellsThatGiveStructure: null,
-                        oneDirectionFromDominoEliminationCells: null
+                        singlePlacementCells: result?.pastSinglePlacementCells[i],
+                        oneDirectionFromDominoEliminationCells: result?.pastOneDirectionFromDominoEliminationCells[i]
                     }
                 }));
+
+                do {
+                    lastAddedToFinalSolution.push(...currentNode.definitePlacements.map(( placement, i ) => {
+                        return { dominoEntry: placement, reasoning: reasoningOnlyOneDomino, singlePlacementCells: currentNode?.pastSinglePlacementCells[i], oneDirectionFromDominoEliminationCells: currentNode?.pastOneDirectionFromDominoEliminationCells[i]  }
+                    }));
+                    lastAddedToFinalSolution.push({ dominoEntry: currentNode.value, reasoning: 'guess', singlePlacementCells: currentNode.singlePlacementCells, oneDirectionFromDominoEliminationCells: currentNode.oneDirectionFromDominoEliminationCells });
+                    currentNode = currentNode.parent;
+                } while (currentNode && !finalSolution.some(entry => entry.dominoEntry?.domino === currentNode.value.domino));
+
+                //const singlePlacementCells = Array.from(validCellsToDirections).filter(([cell, directions]) => directions.length === 1);
                 // uncomment this to return only the first solution.
                 // return { foundPlacements: [...result?.foundPlacements] };
                 continue;
@@ -960,16 +947,13 @@ const lookAhead = (leastOptionsPlacement) => {
 
         roots[i].definitePlacements = [...(result?.foundPlacements || [])];
 
-        const singlePlacementCells = Array.from(validCellsToDirections).filter(([cell, directions]) => directions.length === 1);
-        historicalSinglePlacementCells.push(singlePlacementCells);
-
         leastOptionsPlacement = result?.possiblePlacements;
         roots[i].children = leastOptionsPlacement.map(placement => new TreeNode(placement));
         roots[i].children.forEach(child => { child.parent = roots[i] });
         roots.push(...roots[i].children);
     }
 
-    finalSolution.push(...lastAddedToFinalSolution);
+    finalSolution.push(...( lastAddedToFinalSolution.reverse() ));
 
 }
 
@@ -1143,6 +1127,7 @@ const runUntilNoDefinitePlacements = (silenced) => {
     let result = null;
     const allFoundPlacements = [];
     const allSinglePlacementCells = [];
+    const allOneDirectionFromDominoEliminationCells = [];
     do {
         result = rule_canOnlyBePlacedByOneDomino(dominoes, silenced);
         if (result?.type === INVALID_ARRANGEMENT)
@@ -1170,10 +1155,15 @@ const runUntilNoDefinitePlacements = (silenced) => {
 
         allFoundPlacements.push(...result.foundPlacements);
         allSinglePlacementCells.push(...result.pastSinglePlacementCells);
+        allOneDirectionFromDominoEliminationCells.push(...result.pastOneDirectionFromDominoEliminationCells);
 
     } while (result.foundPlacements.length > 0 && canPlaceDomino());
+    allSinglePlacementCells.push(...(result.pastSinglePlacementCells || []));
     allFoundPlacements.push(...(result.lastPlacements || []));
+    allOneDirectionFromDominoEliminationCells.push(...(result.pastOneDirectionFromDominoEliminationCells || []));
+
     result.pastSinglePlacementCells = allSinglePlacementCells;
+    result.pastOneDirectionFromDominoEliminationCells = allOneDirectionFromDominoEliminationCells;
 
     result.foundPlacements = allFoundPlacements;
     return result;
