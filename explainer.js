@@ -764,6 +764,9 @@ const lookAhead = (leastOptionsPlacement) => {
     const originalOneDirectionFromDominoEliminationCells = new Set(oneDirectionFromDominoEliminationCells);
     let lastAddedToFinalSolution = [];
 
+    // to add to lastAddedToFinalSolution at the end???
+    const historicalSinglePlacementCells = [];
+
     class TreeNode {
         constructor(value, parent = null) {
             this.value = value;
@@ -923,7 +926,8 @@ const lookAhead = (leastOptionsPlacement) => {
                 lastAddedToFinalSolution = [];
 
                 do {
-                    lastAddedToFinalSolution.push({ dominoEntry: currentNode.value, reasoning: 'guess' });
+                    const singlePlacementCells = Array.from(validCellsToDirections).filter(([cell, directions]) => directions.length === 1);
+                    lastAddedToFinalSolution.push({ dominoEntry: currentNode.value, reasoning: 'guess', singlePlacementCells, oneDirectionFromDominoEliminationCells });
                     lastAddedToFinalSolution.push(...currentNode.definitePlacements.map(placement => {
                         return { dominoEntry: placement, reasoning: reasoningOnlyOneDomino }
                     }));
@@ -937,15 +941,13 @@ const lookAhead = (leastOptionsPlacement) => {
                 //     }
                 // }));
 
-                // console.log(`Solution ${solutionCount++} After trying the following placements: ${JSON.stringify(previousPlacements, null, 2)}`);
-                // console.log(`found Placements ${JSON.stringify(result?.foundPlacements, null, 2)}`)
                 lastAddedToFinalSolution.push(...(result?.foundPlacements).map(placement => {
                     return {
                         dominoEntry: placement,
                         reasoning: reasoningOnlyOneDomino,
-                        singlePlacementCells: [],
+                        singlePlacementCells: null,
                         additionalCellsThatGiveStructure: null,
-                        oneDirectionFromDominoEliminationCells: new Set()
+                        oneDirectionFromDominoEliminationCells: null
                     }
                 }));
                 // uncomment this to return only the first solution.
@@ -957,6 +959,9 @@ const lookAhead = (leastOptionsPlacement) => {
         // but should you add any of the definite placements either?
 
         roots[i].definitePlacements = [...(result?.foundPlacements || [])];
+
+        const singlePlacementCells = Array.from(validCellsToDirections).filter(([cell, directions]) => directions.length === 1);
+        historicalSinglePlacementCells.push(singlePlacementCells);
 
         leastOptionsPlacement = result?.possiblePlacements;
         roots[i].children = leastOptionsPlacement.map(placement => new TreeNode(placement));

@@ -70,7 +70,6 @@ from validIndices. When it gets to (2,5), there are then no valid directions to 
 To fix this, you would need to separate the logic for placing based on geometry with the logic that takes care of
 positions that have a placement because all other directions don't. COMPLICATED?
 
-
 Nov. 15, 2026 Hard:
 In the image it is using the [6,6] domino in a position other than one of the two bottom corners
 when checking an alternate path. To fix this, if you have a scenario where n cells each have n domino placements and they are exactly
@@ -100,7 +99,6 @@ Nov 18, 2026 Medium:
 It guesses the placement of [1,2], and [0,0] and [0,2]. Yet when you look at all solutions on the Pips Solver that someone made,
 all solutions will place those dominoes in the same place [1,2] can be flipped and the others have two symetrical placements.
 Why can't the solver deduce this instead of guessing for [1,2]??
-
 
 Nov 15, 2026 Medium:
 If you are to search between [2,3] and [2,6] at (0,4) and (0,5) region, after removing [2,6]
