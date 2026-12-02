@@ -29,30 +29,30 @@ nextForWrongPath.textContent = "Next (wrong path)";
 nextForWrongPath.style.display = 'none';
 
 export const indicesToCellMap = new Map();
-let currentAvailableDominoCounts = { ...initialDominoPartCounts };
+// let currentAvailableDominoCounts = { ...initialDominoPartCounts };
 
 
-const setPartCounts = () => {
-    for (let i = 0; i < 6; ++i) {
-        const partCountElement = document.createElement('div');
-        partCountElement.textContent = `${i}: ${currentAvailableDominoCounts[i]} out of ${initialDominoPartCounts[i]}`;
-        partCountsElement.appendChild(partCountElement);
-    }
-}
+// const setPartCounts = () => {
+//     for (let i = 0; i < 6; ++i) {
+//         const partCountElement = document.createElement('div');
+//         partCountElement.textContent = `${i}: ${currentAvailableDominoCounts[i]} out of ${initialDominoPartCounts[i]}`;
+//         partCountsElement.appendChild(partCountElement);
+//     }
+// }
 
 
-const setDominoSum = () => {
-    const dominoSumsElement = document.createElement('div');
+// const setDominoSum = () => {
+//     const dominoSumsElement = document.createElement('div');
 
-    const pipsSum = Object.entries(initialDominoPartCounts).reduce((acc, curr) => acc + curr[0] * curr[1], 0);
-    dominoSumsElement.textContent = `Sum of all pips on all dominoes: ${pipsSum}`;
-    sumsElements.appendChild(dominoSumsElement);
+//     const pipsSum = Object.entries(initialDominoPartCounts).reduce((acc, curr) => acc + curr[0] * curr[1], 0);
+//     dominoSumsElement.textContent = `Sum of all pips on all dominoes: ${pipsSum}`;
+//     sumsElements.appendChild(dominoSumsElement);
 
-    const { minSum, maxSum } = getBoardSumRange();
-    const boardSumRangeElement = document.createElement('div');
-    boardSumRangeElement.innerHTML = `Board sum range: ${minSum} + ${getUnknownsExpression()} &le; ${pipsSum} &le; ${maxSum} + ${getUnknownsExpression()}`;
-    sumsElements.appendChild(boardSumRangeElement);
-}
+//     const { minSum, maxSum } = getBoardSumRange();
+//     const boardSumRangeElement = document.createElement('div');
+//     boardSumRangeElement.innerHTML = `Board sum range: ${minSum} + ${getUnknownsExpression()} &le; ${pipsSum} &le; ${maxSum} + ${getUnknownsExpression()}`;
+//     sumsElements.appendChild(boardSumRangeElement);
+// }
 
 let possibleCells = new Set();
 

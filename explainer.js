@@ -44,6 +44,7 @@ export const getOtherIndexString = (stringCoords, direction) => {
 
 import { getCombinations, removeCombinations } from "./GetCombinations.js";
 import { updateCombinations } from "./GetCombinations.js";
+import { resetPlaced } from "./draw/putDominoOnBoard.js";
 
 
 export let validIndices = new Set();
@@ -1227,6 +1228,7 @@ export const resetSolver = () => {
         hasDouble[key] = false;
     }
     resetVars();
+    resetPlaced();
 };
 
 

@@ -8,6 +8,12 @@ import { pipCountToHtml, pipCountToHtmlFlipped } from '../pip-html.js';
 export const placedCells = new Set()
 export const placedCellsStack = [];
 
+export const resetPlaced = () => {
+    placedCells.clear();
+    placedCellsStack.length = 0;
+
+}
+
 function add(value) {
     if (!placedCells.has(value)) {
         placedCells.add(value);
