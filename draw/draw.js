@@ -138,15 +138,13 @@ function getSymbol(cage) {
     switch (cage.type) {
         case 'less':
             return '<' + cage.target;
-
         case 'greater':
             return '>' + cage.target;
-
         case 'sum':
             return cage.target;
         case 'equals':
             return '=';
-        case 'set':
+        case 'set': case 'unequal':
             return '≠';
         default:
             return '';
@@ -396,7 +394,12 @@ document.addEventListener('keydown', (e) => {
 import { lastSinglePlacementCells } from "./clickNext.js";
 
 export const draw = () => {
+    const game = document.getElementById('game');
+    game.style.zoom = 1;
+
     const reasoningText = document.querySelector('#reasoning-text');
+
+
     if (reasoningText)
         reasoningText.textContent = '';
 
@@ -420,6 +423,7 @@ export const draw = () => {
 
     // partCountsElement.replaceChildren();
     // sumsElements.replaceChildren();
+
 
     const boardCopy = structuredClone(board);
     indicesToRegion = new Map();
