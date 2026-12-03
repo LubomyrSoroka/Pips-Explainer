@@ -68,40 +68,8 @@ export const findSingleCellDominoes = () => {
     }
     resetIndicesAndRegions(originalConditionsPointer, originalRegionsPointer);
     //findMustBePlacedDominoes();
-    getEquivalentSets();
+    //getEquivalentSets();
 
-}
-
-const findMustBePlacedDominoes = () => {
-    // isn't this just equivalent to the above function but for sets of size one?
-    let i = 0;
-    const dominoSets = Object.entries(dominoesPerCellNoRepeats);
-    while (i < dominoSets.length) {
-        const [coords, dominoSet] = dominoSets[i];
-        if (dominoSet.size === 1) {
-            const onlyValue = dominoSet.values().next().value;
-            nextDominoSet: for (const [otherCoords, otherDominoSet] of dominoSets) {
-                if (otherDominoSet === dominoSet)
-                    continue;
-                // if the other cell from which this otherDominoSet comes from happens to 
-                // be a cell where this cell and the original cell of the outer loop dominoSet is a valid placement for the domino, then
-                // don't delete the domino from the other set.
-                
-                // I'm looking back at this comment and I believe that this is to prevent the other cell from having 0 possible placements?
-                const directions = dominoCellPairToDirections[coords + `${onlyValue[0]},${onlyValue[1]}`];
-                for (const direction of directions) {
-                    const otherCoordsFromOriginal = getOtherIndexString(coords, direction)
-                    if (otherCoords === `${otherCoordsFromOriginal[0]},${otherCoordsFromOriginal[1]}`)
-                        continue nextDominoSet;
-                }
-
-                const deleted = otherDominoSet.delete(onlyValue)
-                if (deleted && otherDominoSet.size === 1)
-                    i = -1;
-            }
-        }
-        ++i;
-    }
 }
 
 const getDominoes = (i, j, existingValidDominoes, originalConditionsPointer, originalRegionsPointer) => {
@@ -256,6 +224,15 @@ const getEquivalentSets = () => {
                         const removed = set.delete(value);
                         if(removed){
                             deletedValue = true;
+                            // if(set.size === 1){
+                            //     // if only one direction and one orientation, then put it down. 
+                            //     // What happens next?
+                            //     for(const coordinates of [coords, otherCoords]){
+                            //         const directions = dominoCellPairToDirections[coordinates + `${value[0]},${value[1]}`];
+                            //         if(directions.length === 1){
+                            //         }
+                            //     }
+                            // }
                         }
 
                     }
@@ -264,8 +241,10 @@ const getEquivalentSets = () => {
             }
         }
     }
-    while(deletedValue)
+    while(deletedValue);
 }
+
+
 
 export const updateDominoesPerCell = (placedDomino, [cell1, cell2], originalConditionsPointer, originalRegionsPointer) => {
     // is this thing necessary? Couldn't you just always run findMustBePlacedDominoes?
@@ -300,6 +279,5 @@ export const updateDominoesPerCell = (placedDomino, [cell1, cell2], originalCond
             runUpdate = true;
     }
     if (runUpdate)
-        //findMustBePlacedDominoes()
         getEquivalentSets();
 }
