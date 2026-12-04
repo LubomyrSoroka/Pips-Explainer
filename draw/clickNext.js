@@ -19,13 +19,11 @@ export let lastSinglePlacementCells = new Map();
 
 let highlightedCell = null;
 let lastHighlightedRedCell = null;
-const highlightedCellsFromElimination = [];
 
 
 const drawHighlightedCellsAndStructure = (additionalCellsThatGiveStructure, oneDirectionFromDominoEliminationCells, singlePlacementCells) => {
     if (additionalCellsThatGiveStructure)
         highlightedCell = highlightCell(additionalCellsThatGiveStructure, null, 'orange');
-    //     highlightedCellsFromElimination.push(highlightCell(cell.split(',').map(Number), null, 'purple'));
     if (singlePlacementCells)
         drawStructure(singlePlacementCells);
     if(oneDirectionFromDominoEliminationCells)
@@ -41,8 +39,6 @@ export const clickNext = async (direction) => {
 
     if (highlightedCell)
         unhighlightCell(highlightedCell);
-    for (const cell of highlightedCellsFromElimination)
-        unhighlightCell(cell);
 
     currentIndex += direction;
     const { dominoEntry = undefined, reasoning = undefined, singlePlacementCells = [], additionalCellsThatGiveStructure = undefined, oneDirectionFromDominoEliminationCells = new Set() } = finalSolution[currentIndex !== -1 ? currentIndex : 0];
@@ -107,6 +103,7 @@ export const clickNext = async (direction) => {
         let firstCall = true;
         let exitedImmediately = false;
         let shouldExit = false;
+        let lastInvalidPlacementHighlight = null;
         const dfs = async (root) => {
             if (root.children.length === 0) {
                 return;
@@ -132,6 +129,8 @@ export const clickNext = async (direction) => {
                     firstCall = false;
                 }
                 let definitePlacementsCount = 0;
+                unhighlightCell(lastInvalidPlacementHighlight);
+                lastInvalidPlacementHighlight = highlightCell(child.value.cell);
                 putDominoOnBoard(child.value, INCORRECT);
                 drawHighlightedCellsAndStructure(null, child.oneDirectionFromDominoEliminationCells, child.singlePlacementCells)
 
@@ -145,6 +144,10 @@ export const clickNext = async (direction) => {
                         return;
                     }
                     ++definitePlacementsCount;
+                    unhighlightCell(lastInvalidPlacementHighlight);
+
+                    subReasoningText.textContent = placement?.reason;
+                    lastInvalidPlacementHighlight = highlightCell(placement.cell);
                     putDominoOnBoard(placement, FOLLOWINGPLACEMENT);
 
                     // retrieve the single placement cells from child.pastSinglePlacementCells
@@ -152,7 +155,7 @@ export const clickNext = async (direction) => {
                 }
                 // is it possible to have a reason but no cells to highlight?
                 if (child?.reason) {
-                    subReasoningText.textContent = child.reason;
+                    subReasoningText.textContent += '\n' + child.reason;
                 }
                 if (child?.cells) {
                     for (const cell of child.cells) {
@@ -164,6 +167,7 @@ export const clickNext = async (direction) => {
                 if (shouldExit) {
 
                     unhighlightCell(lastHighlightedRedCell);
+                    unhighlightCell(lastInvalidPlacementHighlight);
 
                     subReasoningText.textContent = '';
                     removeDomino(definitePlacementsCount + 1)
@@ -172,6 +176,7 @@ export const clickNext = async (direction) => {
                 await dfs(child);
                 removeDomino(definitePlacementsCount + 1)
                 unhighlightCell(lastHighlightedRedCell);
+                unhighlightCell(lastInvalidPlacementHighlight);
                 subReasoningText.textContent = '';
                 // but what if you should remove the non-definite placement before that as its the last one?
             }

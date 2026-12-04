@@ -256,6 +256,13 @@ const getEquivalentSets = () => {
                         const removed = set.delete(value);
                         if(removed){
                             deletedValue = true;
+                            // could you check immediately if there's only one value and only one orientation of the domino?
+                            // if so, then just place it down and run the more basic rules. Explain that the domino was placed because
+                            // placements were removed from the coords at all coordsPairs.
+                            if(set.size === 1){
+                                // if it's only valid in one orientation, then add that and quit the function.
+
+                            }
                         }
 
                     }

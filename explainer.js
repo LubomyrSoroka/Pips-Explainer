@@ -672,7 +672,8 @@ const rule_canOnlyBePlacedByOneDomino = (dominoes, silenced = false) => {
                 cell: [i, j],
                 domino: validDomino,
                 direction: validDirection,
-                flipped: validFlipped
+                flipped: validFlipped,
+                reason: reasoningOnlyOneDomino
             }
             savedDominoEntries.push(dominoEntry)
 

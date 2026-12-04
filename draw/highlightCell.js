@@ -2,6 +2,7 @@ import { getOtherIndex } from "../explainer.js";
 import { indicesToCellMap } from "./draw.js";
 import { DOWN, UP, RIGHT, LEFT } from "../explainer.js"
 
+
 export const highlightCell = (cell, direction = null, color = 'green') => {
     const cellElement = indicesToCellMap.get(typeof cell === 'string' ? cell : `${cell[0]},${cell[1]}`);
     const lastBorder = cellElement.style.border;

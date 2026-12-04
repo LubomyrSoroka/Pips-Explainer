@@ -3,6 +3,7 @@ import { NORMAL, INCORRECT, PLACEHOLDER, FOLLOWINGPLACEMENT } from './draw.js';
 import { dominoMap, indicesToCellMap, createHalves } from './draw.js'
 import { getOtherIndex, UP, DOWN, LEFT, RIGHT } from '../explainer.js'
 import { pipCountToHtml, pipCountToHtmlFlipped } from '../pip-html.js';
+import { highlightCell, unhighlightCell } from './highlightCell.js';
 
 
 export const placedCells = new Set()
@@ -44,10 +45,10 @@ export const putDominoOnBoard = (dominoEntry, placementType = NORMAL) => {
         dominoElement.replaceChildren();
         add(dominoEntry.cell.join(','));
         const otherIndex = getOtherIndex(dominoEntry.cell, dominoEntry.direction);
-        add(otherIndex.join(','))
+        add(otherIndex.join(','));
     }
-
     const cell1 = indicesToCellMap.get(`${dominoEntry.cell[0]},${dominoEntry.cell[1]}`)
+
     const cell1DominoHalf = document.createElement('div');
     cell1DominoHalf.classList.add('domino-half');
 
