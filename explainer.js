@@ -646,7 +646,7 @@ const rule_canOnlyBePlacedByOneDomino = (dominoes, silenced = false) => {
                             // there could be a simpler way of doing this, but if a domino can go in region (i, j) in, say, direction up, then don't also add region (i+1, j) in direction down.
                             if (noRepeatPossibleDominoPlacements.has(`${i},${j}`) && noRepeatPossibleDominoPlacements.get(`${i},${j}`)?.includes(direction)) {
                                 dominoToPlacements[JSON.stringify(domino)] ??= [];
-                                dominoToPlacements[JSON.stringify(domino)].push({ region: [i, j], flipped: validFlipped, direction: validDirection });
+                                dominoToPlacements[JSON.stringify(domino)].push({ cell: [i, j], flipped: validFlipped, direction: validDirection });
                             }
                             //------------------------------------------------------------------------------------------------------------------------------------------------------
                         }
@@ -664,6 +664,8 @@ const rule_canOnlyBePlacedByOneDomino = (dominoes, silenced = false) => {
             minPossiblePlacementsCount = validCount;
             possibleDominoPlacementsSmallest = [...possibleDominoPlacementsCurrent];
         }
+        possibleDominoPlacementsCurrent.forEach(placement => placement.reason = `Trying all placements at cell: ${[i,j]}`);
+
         allPossibleDominoPlacements.push(possibleDominoPlacementsCurrent);
 
 
@@ -743,8 +745,19 @@ const rule_canOnlyBePlacedByOneDomino = (dominoes, silenced = false) => {
         const result = findSinglePlacements(indicesToRegion, regions, dominoToPlacements, silenced)
         if (result?.type === INVALID_ARRANGEMENT)
             return { type: INVALID_ARRANGEMENT }
-        else
-            foundAreasAndDominoes = result?.foundPlacements
+        else{
+            foundAreasAndDominoes = result?.foundPlacements;
+
+            const possibilitesWithDominoes = Object.keys(dominoToPlacements).map(key => {
+                    const placements = dominoToPlacements[key];
+                    placements.forEach(placement => {
+                        placement.domino = JSON.parse(key);
+                        placement.reason = `Trying all placements for domino: ${key}`;
+                    });
+                    return placements;
+                })
+            allPossibleDominoPlacements.push(...possibilitesWithDominoes);
+        }
     }
 
     indicesToRegion = originalConditionsPointer;

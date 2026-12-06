@@ -34,7 +34,7 @@ export const rule_canOnlyBePlacedInOneArea = (originalConditionsPointer, origina
                     let result = check(i, j, domino, direction, flip === 1);
                     if (result) {
                         dominoToPlacements[JSON.stringify(domino)] ??= [];
-                        dominoToPlacements[JSON.stringify(domino)].push({ region: [i, j], flipped: flip, direction: direction });
+                        dominoToPlacements[JSON.stringify(domino)].push({ cell: [i, j], flipped: flip, direction: direction });
                         // regionToPlacements[JSON.stringify([i, j])] ??= [];
                         // regionToPlacements[JSON.stringify([i, j])].push({ domino: domino, flipped: flip });
                     }
@@ -63,19 +63,19 @@ export const findSinglePlacements = (originalConditionsPointer, originalRegionsP
             resetIndicesAndRegions(originalConditionsPointer, originalRegionsPointer);
             // place the domino at its only location.
             const dominoEntry = {
-                cell: placements[0].region,
+                cell: placements[0].cell,
                 flipped: placements[0].flipped,
                 domino: JSON.parse(domino),
                 direction: placements[0].direction,
                 reason: reasoningOnlyOneArea
             }
 
-            let otherIndices = getOtherIndex(placements[0].region, placements[0].direction);
+            let otherIndices = getOtherIndex(placements[0].cell, placements[0].direction);
             let [index1, index2] = placements[0].flipped ? [1, 0] : [0, 1];
-            adjustConditions([{ cell: placements[0].region, value: JSON.parse(domino)[index1] }, { cell: otherIndices, value: JSON.parse(domino)[index2] }]);
+            adjustConditions([{ cell: placements[0].cell, value: JSON.parse(domino)[index1] }, { cell: otherIndices, value: JSON.parse(domino)[index2] }]);
             // this value is used for checking if something is out of bounds.
             // but it is also used to check if a domino collides with another one.
-            validIndices.delete(`${placements[0].region[0]},${placements[0].region[1]}`);
+            validIndices.delete(`${placements[0].cell[0]},${placements[0].cell[1]}`);
             validIndices.delete(`${otherIndices[0]},${otherIndices[1]}`);
 
             updateStructure(silenced);
@@ -84,7 +84,7 @@ export const findSinglePlacements = (originalConditionsPointer, originalRegionsP
                 const placement = { dominoEntry, reasoning: reasoningOnlyOneArea, singlePlacementCells }
 
                 finalSolution.push(placement);
-                updateDominoesPerCell(JSON.parse(domino), [placements[0].region, otherIndices], originalConditionsPointer, originalRegionsPointer);
+                updateDominoesPerCell(JSON.parse(domino), [placements[0].cell, otherIndices], originalConditionsPointer, originalRegionsPointer);
             }
             //foundPlacements.push(placement);
             foundAreasAndDominoes.push(dominoEntry);

@@ -131,6 +131,9 @@ export const clickNext = async (direction) => {
                 let definitePlacementsCount = 0;
                 unhighlightCell(lastInvalidPlacementHighlight);
                 lastInvalidPlacementHighlight = highlightCell(child.value.cell);
+
+                subReasoningText.textContent = child.value.reason;
+
                 putDominoOnBoard(child.value, INCORRECT);
                 drawHighlightedCellsAndStructure(null, child.oneDirectionFromDominoEliminationCells, child.singlePlacementCells)
 
