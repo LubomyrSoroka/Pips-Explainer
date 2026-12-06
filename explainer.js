@@ -56,6 +56,7 @@ export const setValidIndices = (newValidIndices) => {
 import { findSinglePlacements } from "./canOnlyBePlacedInOneArea.js";
 import { findSingleCellDominoes } from "./findSingleCellDominoes.js";
 import { dominoesPerCell, updateDominoesPerCell, resetVars} from './findSingleCellDominoes.js'
+import{ MinHeap } from './MinHeap.js';
 
 export const copyIndicesAndRegions = (originalConditionsPointer, originalRegionsPointer) => {
     ({ indicesToRegion, regions } = structuredClone({ indicesToRegion: originalConditionsPointer, regions: originalRegionsPointer }));
@@ -564,6 +565,7 @@ const rule_canOnlyBePlacedByOneDomino = (dominoes, silenced = false) => {
     const originalRegionsPointer = regions;
     const originalValidCellsToDirectionsValue = new Map(validCellsToDirections);
     let minPossiblePlacementsCount = Infinity;
+    const allPossibleDominoPlacements = [];
 
     const savedDominoEntries = [];
 
@@ -662,6 +664,7 @@ const rule_canOnlyBePlacedByOneDomino = (dominoes, silenced = false) => {
             minPossiblePlacementsCount = validCount;
             possibleDominoPlacementsSmallest = [...possibleDominoPlacementsCurrent];
         }
+        allPossibleDominoPlacements.push(possibleDominoPlacementsCurrent);
 
 
         // in certain cases, two options will be identical. E.g., if you have a sum with two cells that's blocked on all side, 
@@ -682,6 +685,7 @@ const rule_canOnlyBePlacedByOneDomino = (dominoes, silenced = false) => {
             let otherIndices = getOtherIndex([i, j], validDirection);
             let [index1, index2] = validFlipped ? [1, 0] : [0, 1];
             adjustConditions([{ cell: [i, j], value: validDomino[index1] }, { cell: otherIndices, value: validDomino[index2] }]);
+
             // this value is used for checking if something is out of bounds.
             // but it is also used to check if a domino collides with another one.
             validIndices.delete(`${i},${j}`);
@@ -746,7 +750,7 @@ const rule_canOnlyBePlacedByOneDomino = (dominoes, silenced = false) => {
     indicesToRegion = originalConditionsPointer;
     regions = originalRegionsPointer;
 
-    return { foundPlacements: foundAreasAndDominoes, possiblePlacements: possibleDominoPlacementsSmallest, pastSinglePlacementCells, pastOneDirectionFromDominoEliminationCells };
+    return { foundPlacements: foundAreasAndDominoes, possiblePlacements: possibleDominoPlacementsSmallest, pastSinglePlacementCells, pastOneDirectionFromDominoEliminationCells, allPossibleDominoPlacements};
 }
 
 
@@ -756,7 +760,7 @@ const rule_canOnlyBePlacedByOneDomino = (dominoes, silenced = false) => {
 
 let solutionCount = 1;
 
-const lookAhead = (leastOptionsPlacement) => {
+const lookAhead = (leastOptionsPlacement, allPossiblePlacements) => {
     const originalValidIndices = new Set(validIndices);
     const originalFoundDominoes = [...foundDominoes];
     let validOption = null;
@@ -768,7 +772,6 @@ const lookAhead = (leastOptionsPlacement) => {
     let lastAddedToFinalSolution = [];
 
     // to add to lastAddedToFinalSolution at the end???
-
     class TreeNode {
         constructor(value, parent = null) {
             this.value = value;
@@ -780,179 +783,232 @@ const lookAhead = (leastOptionsPlacement) => {
             this.reason = null;
         }
     }
-    const numberRootNodes = leastOptionsPlacement.length;
-    const roots = leastOptionsPlacement.map(placement => new TreeNode(placement));
-
-    for (let i = 0; i < roots.length; ++i) {
-
-        let currentNode = roots[i];
-
-        // does this do anything?
-        if (currentNode.invalid)
-            continue;
 
 
-        ({ indicesToRegion, regions } = structuredClone({ indicesToRegion: originalConditionsPointer, regions: originalRegionsPointer }));
-        validIndices = new Set(originalValidIndices);
-        foundDominoes = [...originalFoundDominoes];
-        validCellsToDirections = structuredClone(originalValidCellsToDirections);
+    // const numberRootNodes = leastOptionsPlacement.length;
+    // const roots = leastOptionsPlacement.map(placement => new TreeNode(placement));
 
-        let depth = 0;
+    const minHeap = new MinHeap();
 
-        do {
-            let optionToModify = currentNode.value;
-            const otherIndices = getOtherIndex(optionToModify.cell, optionToModify.direction);
-            adjustConditions([{ cell: optionToModify.cell, value: optionToModify.domino[optionToModify.flipped ? 1 : 0] }, { cell: otherIndices, value: optionToModify.domino[optionToModify.flipped ? 0 : 1] }]);
-            validIndices.delete(`${optionToModify.cell[0]},${optionToModify.cell[1]}`);
-            validIndices.delete(`${otherIndices[0]},${otherIndices[1]}`);
-            foundDominoes.push(optionToModify.domino);
+    allPossiblePlacements.forEach(possiblePlacements => {possiblePlacements.parent = null; minHeap.push(possiblePlacements, possiblePlacements.length)});
 
-            // add the definite placements to the final solution
-            for (const definitePlacement of currentNode.definitePlacements) {
-                const otherIndices = getOtherIndex(definitePlacement.cell, definitePlacement.direction);
-                adjustConditions([{ cell: definitePlacement.cell, value: definitePlacement.domino[definitePlacement.flipped ? 1 : 0] }, { cell: otherIndices, value: definitePlacement.domino[definitePlacement.flipped ? 0 : 1] }]);
-                validIndices.delete(`${definitePlacement.cell[0]},${definitePlacement.cell[1]}`);
-                validIndices.delete(`${otherIndices[0]},${otherIndices[1]}`);
-                foundDominoes.push(definitePlacement.domino);
+    // allPossiblePlacements.forEach(possiblePlacements => {
+    //     const pseudoParent = new TreeNode(null, null);
+    //     const node = new TreeNode(possiblePlacements, pseudoParent);
+    //     minHeap.push(node, possiblePlacements.length)
+    //     pseudoParent.children ??= [];
+    //     psuedoParent.children.push(node);
+    // });
+
+
+    while(!minHeap.isEmpty()){
+
+        let leastSearchPossiblePlacements = minHeap.pop();
+        let roots = leastSearchPossiblePlacements.value.map(placement => new TreeNode(placement, leastSearchPossiblePlacements.value.parent)); // this is an array of possible placements at some cell.
+
+        if(leastSearchPossiblePlacements.value.parent)
+            leastSearchPossiblePlacements.value.parent.children = roots;
+        else{
+            const pseudoParent = new TreeNode(null, null);
+            for(const root of roots) {
+                root.parent = pseudoParent;
+                pseudoParent.children.push(root);
             }
-            currentNode = currentNode.parent;
-            ++depth;
-        } while (currentNode);
-
-
-        // is this necessary?
-        validCellsToDirections = structuredClone(originalValidCellsToDirections);
-        cellCoordinatesToIgnore = new Set(originalCellCoordinatesToIgnore);
-        oneDirectionFromDominoEliminationCells = new Set(originalOneDirectionFromDominoEliminationCells);
-        const originalWillBePlaced = new Set(willBePlaced);
-        updateStructure(true);
-
-        roots[i].singlePlacementCells = Array.from(validCellsToDirections).filter(([cell, directions]) => directions.length === 1);
-        roots[i].oneDirectionFromDominoEliminationCells = oneDirectionFromDominoEliminationCells;
-
-        let result = runRules(true) // if any of the rules fail, then this option must not be possible
-
-        roots[i].pastSinglePlacementCells = result?.pastSinglePlacementCells;
-        roots[i].pastOneDirectionFromDominoEliminationCells = result?.pastOneDirectionFromDominoEliminationCells;
-
-        // I'm resetting some of the values here and some of them elsewhere...
-        willBePlaced = originalWillBePlaced;
-        cellCoordinatesToIgnore = originalCellCoordinatesToIgnore;
-        if (result?.type === INVALID_ARRANGEMENT) {
-
-            let rootToCheck = roots[i];
-            roots[i].invalid = true;
-            roots[i].cells = result?.cells;
-            roots[i].reason = result?.reason;
-            roots[i].definitePlacements = result?.foundPlacements;
-
-            do {
-                if (rootToCheck.parent && rootToCheck.parent.children.every(child => child.invalid)) {
-                    rootToCheck.parent.invalid = true;
-                }
-                rootToCheck = rootToCheck.parent;
-            } while (rootToCheck?.invalid);
-
-
-            // if it has no parent (i.e, it is a root node)
-            let invalidRootCount = 0;
-            for (let j = 0; j < numberRootNodes; ++j) {
-                if (roots[j].invalid)
-                    invalidRootCount++;
-            }
-
-            if (invalidRootCount === numberRootNodes - 1) {
-                // then place down the cell from the only valid option.
-                indicesToRegion = originalConditionsPointer;
-                regions = originalRegionsPointer;
-                validIndices = new Set(originalValidIndices);
-                foundDominoes = [...originalFoundDominoes];
-                validCellsToDirections = structuredClone(originalValidCellsToDirections);
-                for (let j = 0; j < numberRootNodes; ++j) {
-                    if (roots[j].invalid === false) {
-                        validOption = roots[j].value;
-                    }
-                    else {
-                        (invalidRoots[JSON.stringify(roots[j].value.cell)] ??= []).push(roots[j]);
-                    }
-                }
-
-                const dominoEntry = {
-                    cell: validOption.cell,
-                    domino: validOption.domino,
-                    direction: validOption.direction,
-                    flipped: validOption.flipped
-                }
-
-                const reasoning = `Added domino because all other dominoes are invalid at this cell: ${validOption.cell} (through performing depth ${depth} search) `;
-
-                cellsToDirections.push(structuredClone(validCellsToDirections));
-
-
-                foundDominoes.push(validOption.domino);
-                const otherIndices = getOtherIndex(validOption.cell, validOption.direction);
-
-                updateDominoesPerCell(validOption.domino, [validOption.cell, otherIndices], indicesToRegion, regions)
-                // is this necessary?
-                // validCellsToDirections.set(dominoEntry.cell.join(','), [dominoEntry.direction]);
-                // validCellsToDirections.delete(otherIndices.join(','));
-
-                const validOptionAreaString = `${validOption.cell[0]},${validOption.cell[1]}`;
-                validIndices.delete(validOptionAreaString);
-                validIndices.delete(`${otherIndices[0]},${otherIndices[1]}`);
-
-
-                // is this to the original indices pointer?
-                adjustConditions([{ cell: validOption.cell, value: validOption.domino[validOption.flipped ? 1 : 0] }, { cell: otherIndices, value: validOption.domino[validOption.flipped ? 0 : 1] }]);
-                updateStructure();
-
-                const singlePlacementCells = Array.from(validCellsToDirections).filter(([cell, directions]) => directions.length === 1);
-                finalSolution.push({ dominoEntry, reasoning, singlePlacementCells, additionalCellsThatGiveStructure: null, oneDirectionFromDominoEliminationCells });
-
-                const result = { foundPlacements: [dominoEntry] }
-                return result;
-            }
-            continue;
         }
 
-        else {
-            if (!canPlaceDomino()) {
-                let currentNode = roots[i];
-                
-                lastAddedToFinalSolution = [];
+        // how do you ensure that the treenode has the correct children and parents?
 
-                lastAddedToFinalSolution.push(...(result?.foundPlacements).map((placement,i) => {
-                    return {
-                        dominoEntry: placement,
-                        reasoning: reasoningOnlyOneDomino,
-                        singlePlacementCells: result?.pastSinglePlacementCells[i],
-                        oneDirectionFromDominoEliminationCells: result?.pastOneDirectionFromDominoEliminationCells[i]
-                    }
-                }));
+        for(const currentNode of roots){
+
+            // does this do anything?
+            if (currentNode.invalid)
+                continue;
+
+
+            ({ indicesToRegion, regions } = structuredClone({ indicesToRegion: originalConditionsPointer, regions: originalRegionsPointer }));
+            validIndices = new Set(originalValidIndices);
+            foundDominoes = [...originalFoundDominoes];
+            validCellsToDirections = structuredClone(originalValidCellsToDirections);
+
+            let node = currentNode;
+            let depth = 0;
+            do {
+                let optionToModify = node.value;
+                const otherIndices = getOtherIndex(optionToModify.cell, optionToModify.direction);
+                adjustConditions([{ cell: optionToModify.cell, value: optionToModify.domino[optionToModify.flipped ? 1 : 0] }, { cell: otherIndices, value: optionToModify.domino[optionToModify.flipped ? 0 : 1] }]);
+                validIndices.delete(`${optionToModify.cell[0]},${optionToModify.cell[1]}`);
+                validIndices.delete(`${otherIndices[0]},${otherIndices[1]}`);
+                foundDominoes.push(optionToModify.domino);
+
+                // add the definite placements to the final solution
+                for (const definitePlacement of node.definitePlacements) {
+                    const otherIndices = getOtherIndex(definitePlacement.cell, definitePlacement.direction);
+                    adjustConditions([{ cell: definitePlacement.cell, value: definitePlacement.domino[definitePlacement.flipped ? 1 : 0] }, { cell: otherIndices, value: definitePlacement.domino[definitePlacement.flipped ? 0 : 1] }]);
+                    validIndices.delete(`${definitePlacement.cell[0]},${definitePlacement.cell[1]}`);
+                    validIndices.delete(`${otherIndices[0]},${otherIndices[1]}`);
+                    foundDominoes.push(definitePlacement.domino);
+                }
+                node = node.parent;
+                ++depth;
+            } while (node.value); // the pseudoParent node will have no dominoentry attached.
+            const topRootNode = node;
+            let numberRootNodes = topRootNode.children.length;
+
+
+            // is this necessary?
+            validCellsToDirections = structuredClone(originalValidCellsToDirections);
+            cellCoordinatesToIgnore = new Set(originalCellCoordinatesToIgnore);
+            oneDirectionFromDominoEliminationCells = new Set(originalOneDirectionFromDominoEliminationCells);
+            const originalWillBePlaced = new Set(willBePlaced);
+            updateStructure(true);
+
+            currentNode.singlePlacementCells = Array.from(validCellsToDirections).filter(([cell, directions]) => directions.length === 1);
+            currentNode.oneDirectionFromDominoEliminationCells = oneDirectionFromDominoEliminationCells;
+
+            let result = runRules(true) // if any of the rules fail, then this option must not be possible
+
+            currentNode.pastSinglePlacementCells = result?.pastSinglePlacementCells;
+            currentNode.pastOneDirectionFromDominoEliminationCells = result?.pastOneDirectionFromDominoEliminationCells;
+
+            // I'm resetting some of the values here and some of them elsewhere...
+            willBePlaced = originalWillBePlaced;
+            cellCoordinatesToIgnore = originalCellCoordinatesToIgnore;
+            if (result?.type === INVALID_ARRANGEMENT) {
+
+                let rootToCheck = currentNode;
+                currentNode.invalid = true;
+                currentNode.cells = result?.cells;
+                currentNode.reason = result?.reason;
+                currentNode.definitePlacements = result?.foundPlacements;
 
                 do {
-                    lastAddedToFinalSolution.push(...currentNode.definitePlacements.map(( placement, i ) => {
-                        return { dominoEntry: placement, reasoning: reasoningOnlyOneDomino, singlePlacementCells: currentNode?.pastSinglePlacementCells[i], oneDirectionFromDominoEliminationCells: currentNode?.pastOneDirectionFromDominoEliminationCells[i]  }
-                    }));
-                    lastAddedToFinalSolution.push({ dominoEntry: currentNode.value, reasoning: 'guess', singlePlacementCells: currentNode.singlePlacementCells, oneDirectionFromDominoEliminationCells: currentNode.oneDirectionFromDominoEliminationCells });
-                    currentNode = currentNode.parent;
-                } while (currentNode && !finalSolution.some(entry => entry.dominoEntry?.domino === currentNode.value.domino));
+                    if (rootToCheck.parent && rootToCheck.parent.children.every(child => child.invalid)) {
+                        rootToCheck.parent.invalid = true;
+                    }
+                    rootToCheck = rootToCheck.parent;
+                } while (rootToCheck?.invalid);
 
-                //const singlePlacementCells = Array.from(validCellsToDirections).filter(([cell, directions]) => directions.length === 1);
-                // uncomment this to return only the first solution.
-                // return { foundPlacements: [...result?.foundPlacements] };
+
+                let invalidRootCount = 0;
+                // for (let j = 0; j < numberRootNodes; ++j) {
+                //     if (roots[j].invalid)
+                //         invalidRootCount++;
+                // }
+                for(const child of topRootNode.children){
+                    if (child.invalid)
+                        invalidRootCount++;
+                }
+
+                if (invalidRootCount === numberRootNodes - 1) {
+                    // then place down the cell from the only valid option.
+                    indicesToRegion = originalConditionsPointer;
+                    regions = originalRegionsPointer;
+                    validIndices = new Set(originalValidIndices);
+                    foundDominoes = [...originalFoundDominoes];
+                    validCellsToDirections = structuredClone(originalValidCellsToDirections);
+                    // for (let j = 0; j < numberRootNodes; ++j) {
+                    //     if (roots[j].invalid === false) {
+                    //         validOption = roots[j].value;
+                    //     }
+                    //     else {
+                    //         (invalidRoots[JSON.stringify(roots[j].value.cell)] ??= []).push(roots[j]);
+                    //     }
+                    // }
+                    for(const child of topRootNode.children){
+                        if (child.invalid === false) {
+                            validOption = child.value;
+                        }
+                        else {
+                            (invalidRoots[JSON.stringify(child.value.cell)] ??= []).push(child);
+                        }
+                    }
+
+                    const dominoEntry = {
+                        cell: validOption.cell,
+                        domino: validOption.domino,
+                        direction: validOption.direction,
+                        flipped: validOption.flipped
+                    }
+
+                    const reasoning = `Added domino because all other dominoes are invalid at this cell: ${validOption.cell} (through performing depth ${depth} search) `;
+
+                    cellsToDirections.push(structuredClone(validCellsToDirections));
+
+
+                    foundDominoes.push(validOption.domino);
+                    const otherIndices = getOtherIndex(validOption.cell, validOption.direction);
+
+                    updateDominoesPerCell(validOption.domino, [validOption.cell, otherIndices], indicesToRegion, regions)
+                    // is this necessary?
+                    // validCellsToDirections.set(dominoEntry.cell.join(','), [dominoEntry.direction]);
+                    // validCellsToDirections.delete(otherIndices.join(','));
+
+                    const validOptionAreaString = `${validOption.cell[0]},${validOption.cell[1]}`;
+                    validIndices.delete(validOptionAreaString);
+                    validIndices.delete(`${otherIndices[0]},${otherIndices[1]}`);
+
+
+                    // is this to the original indices pointer?
+                    adjustConditions([{ cell: validOption.cell, value: validOption.domino[validOption.flipped ? 1 : 0] }, { cell: otherIndices, value: validOption.domino[validOption.flipped ? 0 : 1] }]);
+                    updateStructure();
+
+                    const singlePlacementCells = Array.from(validCellsToDirections).filter(([cell, directions]) => directions.length === 1);
+                    finalSolution.push({ dominoEntry, reasoning, singlePlacementCells, additionalCellsThatGiveStructure: null, oneDirectionFromDominoEliminationCells });
+
+                    const result = { foundPlacements: [dominoEntry] }
+                    return result;
+                }
                 continue;
             }
+
+            else {
+                if (!canPlaceDomino()) {
+                    
+                    lastAddedToFinalSolution = [];
+
+                    lastAddedToFinalSolution.push(...(result?.foundPlacements).map((placement,i) => {
+                        return {
+                            dominoEntry: placement,
+                            reasoning: reasoningOnlyOneDomino,
+                            singlePlacementCells: result?.pastSinglePlacementCells[i],
+                            oneDirectionFromDominoEliminationCells: result?.pastOneDirectionFromDominoEliminationCells[i]
+                        }
+                    }));
+
+                    let node = currentNode;
+                    do {
+                        lastAddedToFinalSolution.push(...node.definitePlacements.map(( placement, i ) => {
+                            return { dominoEntry: placement, reasoning: reasoningOnlyOneDomino, singlePlacementCells: node?.pastSinglePlacementCells[i], oneDirectionFromDominoEliminationCells: node?.pastOneDirectionFromDominoEliminationCells[i]  }
+                        }));
+                        lastAddedToFinalSolution.push({ dominoEntry: node.value, reasoning: 'guess', singlePlacementCells: node.singlePlacementCells, oneDirectionFromDominoEliminationCells: node.oneDirectionFromDominoEliminationCells });
+                        node = node.parent;
+                    } while (node.value && !finalSolution.some(entry => entry.dominoEntry?.domino === node.value.domino));
+
+                    //const singlePlacementCells = Array.from(validCellsToDirections).filter(([cell, directions]) => directions.length === 1);
+                    // uncomment this to return only the first solution.
+                    // return { foundPlacements: [...result?.foundPlacements] };
+                    continue;
+                }
+            }
+            // if you found a solution, then you should not add any of the possible placements as children.
+            // but should you add any of the definite placements either?
+
+            currentNode.definitePlacements = [...(result?.foundPlacements || [])];
+
+            const allPossiblePlacementsCurrent = result?.allPossibleDominoPlacements;
+
+            allPossiblePlacementsCurrent.forEach(possiblePlacements =>{
+                possiblePlacements.parent = currentNode;
+                minHeap.push(possiblePlacements, possiblePlacements.length*roots.length)
+            });
+
+            // currentNode.children = leastOptionsPlacement.map(placement => new TreeNode(placement));
+            // currentNode.children.forEach(child => { child.parent = roots[i] });
+
+            // don't push the children necessarily. If the next smallest number of possibilites at the root level is smaller than
+            // the total number of children from the current roots, then continue the search at the root level instead.
+            //roots.push(...roots[i].children);
         }
-        // if you found a solution, then you should not add any of the possible placements as children.
-        // but should you add any of the definite placements either?
-
-        roots[i].definitePlacements = [...(result?.foundPlacements || [])];
-
-        leastOptionsPlacement = result?.possiblePlacements;
-        roots[i].children = leastOptionsPlacement.map(placement => new TreeNode(placement));
-        roots[i].children.forEach(child => { child.parent = roots[i] });
-        roots.push(...roots[i].children);
     }
 
     finalSolution.push(...( lastAddedToFinalSolution.reverse() ));
@@ -1278,7 +1334,7 @@ export const solve = async () => {
         //if (!(result?.foundPlacements || result.foundPlacements.length === 1) && result !== INVALID_ARRANGEMENT) {
         if (result?.foundPlacements && result.foundPlacements.length === 0 && result?.possiblePlacements && result?.possiblePlacements.length > 0) {
             // remove the conditions from updating equals if it isn't necessary?
-            result = lookAhead(result.possiblePlacements);
+            result = lookAhead(result.possiblePlacements, result.allPossibleDominoPlacements);
         }
         if (result?.type === INVALID_ARRANGEMENT)
             break;
