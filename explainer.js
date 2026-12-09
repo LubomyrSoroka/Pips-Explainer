@@ -620,13 +620,22 @@ const rule_canOnlyBePlacedByOneDomino = (dominoes, silenced = false) => {
                     // should be able to get rid of the JSON.stringify here
                     if (JSON.stringify(indicesToRegion[key].indices) === JSON.stringify(indicesToRegion[key2].indices) || (indicesToRegion[key].type === 'empty' && indicesToRegion[key2].type === 'empty'))
                         flipCount = 1;
-
+                    const originalDominoPartCounts = {...dominoPartCounts};
                     for (let k = 0; k < flipCount; ++k) {
+                        dominoPartCounts = {...originalDominoPartCounts};
                         ({ indicesToRegion, regions } = structuredClone({ indicesToRegion: originalConditionsPointer, regions: originalRegionsPointer }));
                         if (!satisfiesRegionConditions(i, j, domino[k]))
                             continue;
-                        adjustConditions([{ cell: [i, j], value: domino[k] }])
-                        let result = check(i, j, domino, direction, k === 1);
+
+                        adjustConditions([{ cell: [i, j], value: domino[k] }]);
+                        let result = updateRegionsAndDominoPartCounts(domino[k]);
+                        if(result?.type === INVALID_ARRANGEMENT)
+                            continue;
+                        result = updateEqualsRegions();
+                        if(result?.type === INVALID_ARRANGEMENT)
+                            continue;
+
+                        result = check(i, j, domino, direction, k === 1);
                         if (result === true) {
                             validCount++;
                             // if (validCount > minPossiblePlacementsCount)
@@ -651,6 +660,7 @@ const rule_canOnlyBePlacedByOneDomino = (dominoes, silenced = false) => {
                             //------------------------------------------------------------------------------------------------------------------------------------------------------
                         }
                     }
+                    dominoPartCounts = {...originalDominoPartCounts};
                 }
             //}
         }
@@ -1056,12 +1066,14 @@ export const alterOneCombinationRegion = (combinations, regionIndices) => {
 
 // updates the allowable combinations of each sum area based on the user's avaiable inputs.
 // e.g, if the user doesn't have a 4 and there are two cells with sum 9, then it must be made with 3 and 6 So update the counts for those halves.
-const updateRegionsAndDominoPartCounts = () => {
+const updateRegionsAndDominoPartCounts = (subtractValue = -1) => {
     dominoPartCounts = { ...initialDominoPartCounts }
     for (const domino of foundDominoes) {
         dominoPartCounts[domino[0]] -= 1;
         dominoPartCounts[domino[1]] -= 1;
     }
+    if(subtractValue >= 0)
+        --dominoPartCounts[subtractValue];
 
     // say there is a 12 region in 2 cells that wasn't elimiated earlier. This must use two 6's.
     // say you go through a 15 region in 3 cells. Possible combos are 5,5,5 or 6,4,5.
@@ -1125,9 +1137,7 @@ const updateRegionsAndDominoPartCounts = () => {
         if (Object.values(dominoPartCounts).some(val => val < 0))
             return { type: INVALID_ARRANGEMENT, reason: `One of the domino part counts is below 0: ${JSON.stringify(dominoPartCounts)}` };
     }
-
     removeCombinations()
-
 }
 
 const updateEqualsRegions = () => {
@@ -1193,8 +1203,6 @@ const runRules = (silenced = false) => {
 }
 
 const runUntilNoDefinitePlacements = (silenced) => {
-
-
     let result = null;
     const allFoundPlacements = [];
     const allSinglePlacementCells = [];
