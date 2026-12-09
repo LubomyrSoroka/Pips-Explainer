@@ -231,21 +231,28 @@ const getEquivalentSets = () => {
         for(const [coordPairs, setToDelete] of dominoSetsToDelete){
             for(let [otherCoords, set] of dominoSets) {
 
-                //if(!setsEqual(set, setToDelete)){
                 if(!coordPairs.includes(otherCoords)){
 
                     nextValueToDelete: for(const value of setToDelete){
 
                         for(const coords of coordPairs){
+                            // if any of the coords have a direction such that the other cell from that direction is equal to
+                            // any of the coordPairs from setToDelete
+                            // then you can go to the next value from the setToDelete
+                            // because then it's possible to place the down the n dominoes in less than n ways.
+
                             const directions = dominoCellPairToDirections[coords + `${value[0]},${value[1]}`];
                             for (const direction of directions) {
                                 const otherCoordsFromOriginal = getOtherIndexString(coords, direction);
-                                if (otherCoords === `${otherCoordsFromOriginal[0]},${otherCoordsFromOriginal[1]}`)
+                                const coordsString =  `${otherCoordsFromOriginal[0]},${otherCoordsFromOriginal[1]}`
+                                if (otherCoords === coordsString)
+                                    continue nextValueToDelete;
+                                if(coordPairs.includes(coordsString))
                                     continue nextValueToDelete;
                             }
                         }
 
-                        const oldSet = new Set(set);
+                        // const oldSet = new Set(set);
                         // set = set.difference(setToDelete);
 
                         // // if you actually deleted something from this other set.
