@@ -507,7 +507,7 @@ export const updateStructure = (silenced = false) => {
             //finalSolution.push({ dominoEntry: undefined, reasoning: `Altered structure due to all directions implying same structure at cell ${i},${j}`, singlePlacementCells: Array.from(singlePossibilityCellsInCommon.entries()), additionalCellsThatGiveStructure: [i, j], oneDirectionFromDominoEliminationCells })
 
             // we will give all singlePlacementCells because otherwise there may be errors
-            finalSolution.push({ dominoEntry: undefined, reasoning: `Altered structure due to all directions implying same structure at cell ${i},${j}`, singlePlacementCells, additionalCellsThatGiveStructure: [i, j], oneDirectionFromDominoEliminationCells })
+            finalSolution.push({ indicesToRegionCopy: {...indicesToRegion}, dominoEntry: undefined, reasoning: `Altered structure due to all directions implying same structure at cell ${i},${j}`, singlePlacementCells, additionalCellsThatGiveStructure: [i, j], oneDirectionFromDominoEliminationCells })
         }
     }
     getNoRepeatDirections();
@@ -706,7 +706,7 @@ const rule_canOnlyBePlacedByOneDomino = (dominoes, silenced = false) => {
             updateStructure(silenced);
             const singlePlacementCells = Array.from(validCellsToDirections).filter(([cell, directions]) => directions.length === 1);
             if (!silenced) {
-                finalSolution.push({ dominoEntry, reasoning: reasoningOnlyOneDomino, singlePlacementCells, additionalCellsThatGiveStructure: null, oneDirectionFromDominoEliminationCells });
+                finalSolution.push({indicesToRegionCopy: {...indicesToRegion}, dominoEntry, reasoning: reasoningOnlyOneDomino, singlePlacementCells, additionalCellsThatGiveStructure: null, oneDirectionFromDominoEliminationCells });
                 updateDominoesPerCell(validDomino, [[i, j], otherIndices], indicesToRegion, regions);
             }
             pastOneDirectionFromDominoEliminationCells.push(oneDirectionFromDominoEliminationCells);
@@ -976,7 +976,7 @@ const lookAhead = (leastOptionsPlacement, allPossiblePlacements) => {
                     updateStructure();
 
                     const singlePlacementCells = Array.from(validCellsToDirections).filter(([cell, directions]) => directions.length === 1);
-                    finalSolution.push({ dominoEntry, reasoning, singlePlacementCells, additionalCellsThatGiveStructure: null, oneDirectionFromDominoEliminationCells });
+                    finalSolution.push({indicesToRegionCopy: {...indicesToRegion}, dominoEntry, reasoning, singlePlacementCells, additionalCellsThatGiveStructure: null, oneDirectionFromDominoEliminationCells });
 
                     const result = { foundPlacements: [dominoEntry] }
                     return result;
@@ -1167,6 +1167,13 @@ const updateEqualsRegions = () => {
             else if (numberOfPossibleValues > 1) {
                 for (const index of entry.indices) {
                     const indexKey = `${index[0]},${index[1]}`;
+                    indicesToRegion[indexKey].combinations = new Set();
+                    indicesToRegion[indexKey].minNumberOfPipsUsed = {};
+                    for(const dominoPart of validDominoParts)
+                        indicesToRegion[indexKey].combinations.add(JSON.stringify({[dominoPart]: entry.indices.length}));
+                    for(const part of [0,1,2,3,4,5,6])
+                        indicesToRegion[indexKey].minNumberOfPipsUsed[part] = 0;
+
                     indicesToRegion[indexKey].target = validDominoParts;
                 }
             }
@@ -1309,6 +1316,7 @@ export const resetSolver = () => {
     resetPlaced();
 };
 
+export let initialIndicesToRegions = null;
 
 export const solve = async () => {
     resetSolver();
@@ -1339,13 +1347,15 @@ export const solve = async () => {
     updateRegionsAndDominoPartCounts();
     updateEqualsRegions();
 
+    initialIndicesToRegions = {...indicesToRegion};
+
     updateStructure();
 
     findSingleCellDominoes();
 
     const singlePlacementCells = Array.from(validCellsToDirections.entries()).filter(([cell, direction]) => direction.length === 1);
     if (singlePlacementCells.length > 0)
-        finalSolution.push({ singlePlacementCells, oneDirectionFromDominoEliminationCells });
+        finalSolution.push({ singlePlacementCells, oneDirectionFromDominoEliminationCells, indicesToRegionCopy: {...indicesToRegion } });
 
 
 

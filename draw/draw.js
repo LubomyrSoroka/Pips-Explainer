@@ -1,9 +1,9 @@
-import { board } from "../explainer.js"
+import { alterOneCombinationRegion, board } from "../explainer.js"
 import { dominoes } from "../explainer.js"
 import { initialDominoPartCounts } from "../explainer.js";
 import { pipCountToHtml } from "../pip-html.js";
 import { getBoardSumRange, getUnknownsExpression } from "../sum.js";
-import { clickNext, resetCurrentIndex } from "./clickNext.js";
+import {currentIndicesToRegions, clickNext, resetCurrentIndex } from "./clickNext.js";
 
 
 export const NORMAL = 'normal';
@@ -27,6 +27,8 @@ export const nextForWrongPath = document.createElement('button');
 nextForWrongPath.id = "next-button-for-wrong-path";
 nextForWrongPath.textContent = "Next (wrong path)";
 nextForWrongPath.style.display = 'none';
+
+const combinationsTextDiv = document.querySelector('#combinations-text');
 
 export const indicesToCellMap = new Map();
 // let currentAvailableDominoCounts = { ...initialDominoPartCounts };
@@ -152,6 +154,14 @@ function getSymbol(cage) {
 }
 
 const cellSize = 60;
+import { initialIndicesToRegions } from "../explainer.js";
+
+const displayCombinations = (key) => {
+    let indicesToRegionValueToUse = currentIndicesToRegions;
+    if(!indicesToRegionValueToUse)
+        indicesToRegionValueToUse = initialIndicesToRegions;
+    combinationsTextDiv.innerText = [...(indicesToRegionValueToUse[key]?.combinations ?? [] )].join(', ')
+}
 
 function createBoard(board) {
     const boardElement = document.querySelector('#board');
@@ -179,6 +189,9 @@ function createBoard(board) {
             if (!possibleCells.has(key)) {
                 cell.style.visibility = 'hidden';
             }
+
+            cell.addEventListener('mouseenter', () => displayCombinations(key));
+            cell.addEventListener('mouseleave', () => combinationsTextDiv.innerText = '');
 
             // const innerCell = document.createElement('div');
             // indicesToCellMap.set(key, cell);

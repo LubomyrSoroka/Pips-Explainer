@@ -11,6 +11,8 @@ let lastHighlightedCurrent = null;
 let currentIndex = -1;
 
 
+export let currentIndicesToRegions = null;
+
 export const resetCurrentIndex = () => {
     currentIndex = -1;
 }
@@ -41,7 +43,8 @@ export const clickNext = async (direction) => {
         unhighlightCell(highlightedCell);
 
     currentIndex += direction;
-    const { dominoEntry = undefined, reasoning = undefined, singlePlacementCells = [], additionalCellsThatGiveStructure = undefined, oneDirectionFromDominoEliminationCells = new Set() } = finalSolution[currentIndex !== -1 ? currentIndex : 0];
+    const {indicesToRegionCopy = undefined, dominoEntry = undefined, reasoning = undefined, singlePlacementCells = [], additionalCellsThatGiveStructure = undefined, oneDirectionFromDominoEliminationCells = new Set() } = finalSolution[currentIndex !== -1 ? currentIndex : 0];
+    currentIndicesToRegions = indicesToRegionCopy;
 
 
     if (currentIndex === -1)
