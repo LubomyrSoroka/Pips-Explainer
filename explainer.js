@@ -813,7 +813,12 @@ const lookAhead = (leastOptionsPlacement, allPossiblePlacements) => {
 
     const minHeap = new MinHeap();
 
+    // calculate the implied placements from EVERY possiblePlacement? or only for the ones that have equal values with another placement?
+    // but should you bother with some the lower-priority values if they are unlikely from being popped out of the heap at all?
+
     allPossiblePlacements.forEach(possiblePlacements => {possiblePlacements.parent = null; minHeap.push(possiblePlacements, possiblePlacements.length)});
+
+
 
     // allPossiblePlacements.forEach(possiblePlacements => {
     //     const pseudoParent = new TreeNode(null, null);
@@ -827,6 +832,8 @@ const lookAhead = (leastOptionsPlacement, allPossiblePlacements) => {
     while(!minHeap.isEmpty()){
 
         let leastSearchPossiblePlacements = minHeap.pop();
+
+
         let roots = leastSearchPossiblePlacements.value.map(placement => new TreeNode(placement, leastSearchPossiblePlacements.value.parent)); // this is an array of possible placements at some cell.
 
         if(leastSearchPossiblePlacements.value.parent)
@@ -923,20 +930,23 @@ const lookAhead = (leastOptionsPlacement, allPossiblePlacements) => {
                 }
 
                 if (invalidRootCount === numberRootNodes - 1) {
-                    // then place down the cell from the only valid option.
-                    indicesToRegion = originalConditionsPointer;
-                    regions = originalRegionsPointer;
-                    validIndices = new Set(originalValidIndices);
-                    foundDominoes = [...originalFoundDominoes];
-                    validCellsToDirections = structuredClone(originalValidCellsToDirections);
-                    // for (let j = 0; j < numberRootNodes; ++j) {
-                    //     if (roots[j].invalid === false) {
-                    //         validOption = roots[j].value;
-                    //     }
-                    //     else {
-                    //         (invalidRoots[JSON.stringify(roots[j].value.cell)] ??= []).push(roots[j]);
-                    //     }
-                    // }
+                    // if there are other elements in the minHeap with the same priority, then check if they also 
+                    // result in some position or domino being impossible.
+                    // if so, then between all options that require min. search, pick the placement which implies the most dominoes.
+
+                    const nextSmallest = minHeap.peek();
+
+                    // if the nextSmallest is bigger, then modify these actual values
+                    if(nextSmallest.priority > leastSearchPossiblePlacements.priority){
+                        indicesToRegion = originalConditionsPointer;
+                        regions = originalRegionsPointer;
+                        validIndices = new Set(originalValidIndices);
+                        foundDominoes = [...originalFoundDominoes];
+                        validCellsToDirections = structuredClone(originalValidCellsToDirections);
+                    }
+                    // if not, then make a copy of the values
+
+
                     for(const child of topRootNode.children){
                         if (child.invalid === false) {
                             validOption = child.value;
@@ -974,6 +984,8 @@ const lookAhead = (leastOptionsPlacement, allPossiblePlacements) => {
                     // is this to the original indices pointer?
                     adjustConditions([{ cell: validOption.cell, value: validOption.domino[validOption.flipped ? 1 : 0] }, { cell: otherIndices, value: validOption.domino[validOption.flipped ? 0 : 1] }]);
                     updateStructure();
+
+
 
                     const singlePlacementCells = Array.from(validCellsToDirections).filter(([cell, directions]) => directions.length === 1);
                     finalSolution.push({ dominoEntry, reasoning, singlePlacementCells, additionalCellsThatGiveStructure: null, oneDirectionFromDominoEliminationCells });
