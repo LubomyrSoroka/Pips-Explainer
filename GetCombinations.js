@@ -54,6 +54,7 @@ import {
 const SUM = 'sum';
 const GREATER = 'greater';
 const LESS = 'less';
+const EQUALS = 'equals'
 
 export const getCombinations = (target, numberOfCells, type = SUM) => {
     const minNumberOfPipsUsed = {};
@@ -77,6 +78,25 @@ export const getCombinations = (target, numberOfCells, type = SUM) => {
                 targets.push(i);
             }
             break;
+        case EQUALS:
+            let numberOfPossibleValues = 0;
+            let validDominoParts = new Set();
+            for (const [dominoPart, count] of Object.entries(dominoPartCounts).map(([key, value]) => [Number(key), value])) {
+                if (count >= numberOfCells) {
+                    numberOfPossibleValues += 1;
+                    validDominoParts.add(dominoPart);
+                }
+            }
+            const totalCombinations = new Set();
+            const minNumberOfPipsUsed = {0: 0, 1: 0, 2: 0, 3: 0, 4: 0, 5: 0, 6: 0};
+            for(const dominoPart of validDominoParts)
+                totalCombinations.add(JSON.stringify({[dominoPart]: numberOfCells}));
+            if(validDominoParts.size === 1)
+                minNumberOfPipsUsed[validDominoParts.values().next().value] = numberOfCells;
+
+            const unusedPipsValues = (new Set([0,1,2,3,4,5,6])).difference(validDominoParts);
+
+            return {totalCombinations, minNumberOfPipsUsed, unusedPipsValues};
     }
     let totalCombinations = new Set();
     for (const target of targets) {

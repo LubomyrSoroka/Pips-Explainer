@@ -240,12 +240,14 @@ const getEquivalentSets = () => {
                             const directions = dominoCellPairToDirections[coords + `${value[0]},${value[1]}`];
                             for (const direction of directions) {
                                 const otherCoordsFromOriginal = getOtherIndexString(coords, direction);
-                                if (otherCoords === `${otherCoordsFromOriginal[0]},${otherCoordsFromOriginal[1]}`)
+                                const coordsString =  `${otherCoordsFromOriginal[0]},${otherCoordsFromOriginal[1]}`
+                                if (otherCoords === coordsString)
+                                    continue nextValueToDelete;
+                                if(coordPairs.includes(coordsString))
                                     continue nextValueToDelete;
                             }
                         }
 
-                        const oldSet = new Set(set);
                         // set = set.difference(setToDelete);
 
                         // // if you actually deleted something from this other set.

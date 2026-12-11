@@ -82,9 +82,9 @@ export const adjustConditions = (modifications) => {
             regionCondition.target -= modification.value;
             const result = updateCombinations(regionCondition.combinations, modification.value);
             if (result) {
-                const { unusedPipsValues, combinations } = result;
+                const { unusedPipsValues, newCombinations } = result;
                 regionCondition.unusedPipsValues = unusedPipsValues;
-                regionCondition.combinations = combinations;
+                regionCondition.combinations = newCombinations;
             }
         }
         else if (regionCondition.type === 'set') {
@@ -107,9 +107,9 @@ export const adjustConditions = (modifications) => {
             regionCondition.target -= modification.value;
             const result = updateCombinations(regionCondition.combinations, modification.value);
             if (result) {
-                const { unusedPipsValues, combinations } = result;
+                const { unusedPipsValues, newCombinations } = result;
                 regionCondition.unusedPipsValues = unusedPipsValues;
-                regionCondition.combinations = combinations;
+                regionCondition.combinations = newCombinations;
             }
         }
         else if (regionCondition.type === 'greater') {
@@ -122,13 +122,15 @@ export const adjustConditions = (modifications) => {
             regionCondition.target -= modification.value;
             const result = updateCombinations(regionCondition.combinations, modification.value);
             if (result) {
-                const { unusedPipsValues, combinations } = result;
+                const { unusedPipsValues, newCombinations } = result;
                 regionCondition.unusedPipsValues = unusedPipsValues;
-                regionCondition.combinations = combinations;
+                regionCondition.combinations = newCombinations;
             }
         }
         else if (regionCondition.type === 'equals') {
             // if you know one value from the equals, then set all of them to be a sum of that single value.
+
+            // indices is all other indices (I literally splice out the current index near the top of the function)
             regionCondition.indices.forEach(index => {
                 const indexKey = `${index[0]},${index[1]}`;
                 indicesToRegion[indexKey] = { type: 'sum', target: modification.value, numberOfCells: 1, indices: [index] };
@@ -137,6 +139,15 @@ export const adjustConditions = (modifications) => {
 
             indicesToRegion[modificationCellKey].target = 0;
             indicesToRegion[modificationCellKey].numberOfCells = 0;
+            delete indicesToRegion[modificationCellKey].combinations;
+            delete indicesToRegion[modificationCellKey].unusedPipsValues;
+            delete indicesToRegion[modificationCellKey].minNumberOfPipsUsed;
+
+            // --regionCondition.numberOfCells;
+            // indicesToRegion[modificationCellKey].combinations = {0: 0, 1: 0, 2: 0, 3: 0, 4: 0, 5: 0, 6: 0, [modification.value]: regionCondition.numberOfCells};
+            // indicesToRegion[modificationCellKey].unusedPipsValues = ;
+
+
 
             // no need for this because the value would already get replaced.
             //delete indicesToRegion[modificationCellKey];
@@ -204,10 +215,10 @@ export const satisfiesRegionConditions = (row, col, dominoPart) => {
             if (!hasDouble[dominoPart])
                 return false
         }
-        if (regionCondition.target) {
-            return regionCondition.target.has(dominoPart);
-        }
-        return true;
+        // if (regionCondition.target) {
+        //     return regionCondition.target.has(dominoPart);
+        // }
+        return !regionCondition.unusedPipsValues.has(dominoPart);
     }
     else if (regionCondition.type === 'less') {
         // if there is more than one cell, is there some special case to consider?
@@ -507,7 +518,7 @@ export const updateStructure = (silenced = false) => {
             //finalSolution.push({ dominoEntry: undefined, reasoning: `Altered structure due to all directions implying same structure at cell ${i},${j}`, singlePlacementCells: Array.from(singlePossibilityCellsInCommon.entries()), additionalCellsThatGiveStructure: [i, j], oneDirectionFromDominoEliminationCells })
 
             // we will give all singlePlacementCells because otherwise there may be errors
-            finalSolution.push({ indicesToRegionCopy: {...indicesToRegion}, dominoEntry: undefined, reasoning: `Altered structure due to all directions implying same structure at cell ${i},${j}`, singlePlacementCells, additionalCellsThatGiveStructure: [i, j], oneDirectionFromDominoEliminationCells })
+            finalSolution.push({ indicesToRegionCopy: structuredClone(indicesToRegion), dominoEntry: undefined, reasoning: `Altered structure due to all directions implying same structure at cell ${i},${j}`, singlePlacementCells, additionalCellsThatGiveStructure: [i, j], oneDirectionFromDominoEliminationCells })
         }
     }
     getNoRepeatDirections();
@@ -631,9 +642,6 @@ const rule_canOnlyBePlacedByOneDomino = (dominoes, silenced = false) => {
                         let result = updateRegionsAndDominoPartCounts(domino[k]);
                         if(result?.type === INVALID_ARRANGEMENT)
                             continue;
-                        result = updateEqualsRegions();
-                        if(result?.type === INVALID_ARRANGEMENT)
-                            continue;
 
                         result = check(i, j, domino, direction, k === 1);
                         if (result === true) {
@@ -706,7 +714,7 @@ const rule_canOnlyBePlacedByOneDomino = (dominoes, silenced = false) => {
             updateStructure(silenced);
             const singlePlacementCells = Array.from(validCellsToDirections).filter(([cell, directions]) => directions.length === 1);
             if (!silenced) {
-                finalSolution.push({indicesToRegionCopy: {...indicesToRegion}, dominoEntry, reasoning: reasoningOnlyOneDomino, singlePlacementCells, additionalCellsThatGiveStructure: null, oneDirectionFromDominoEliminationCells });
+                finalSolution.push({indicesToRegionCopy: structuredClone(indicesToRegion), dominoEntry, reasoning: reasoningOnlyOneDomino, singlePlacementCells, additionalCellsThatGiveStructure: null, oneDirectionFromDominoEliminationCells });
                 updateDominoesPerCell(validDomino, [[i, j], otherIndices], indicesToRegion, regions);
             }
             pastOneDirectionFromDominoEliminationCells.push(oneDirectionFromDominoEliminationCells);
@@ -976,7 +984,7 @@ const lookAhead = (leastOptionsPlacement, allPossiblePlacements) => {
                     updateStructure();
 
                     const singlePlacementCells = Array.from(validCellsToDirections).filter(([cell, directions]) => directions.length === 1);
-                    finalSolution.push({indicesToRegionCopy: {...indicesToRegion}, dominoEntry, reasoning, singlePlacementCells, additionalCellsThatGiveStructure: null, oneDirectionFromDominoEliminationCells });
+                    finalSolution.push({indicesToRegionCopy: structuredClone(indicesToRegion), dominoEntry, reasoning, singlePlacementCells, additionalCellsThatGiveStructure: null, oneDirectionFromDominoEliminationCells });
 
                     const result = { foundPlacements: [dominoEntry] }
                     return result;
@@ -1081,7 +1089,7 @@ const updateRegionsAndDominoPartCounts = (subtractValue = -1) => {
     // so after decreasing domino pip counts, it's necessary to go through every >1 size combo region again?
     for (let i = 0; i < regions.length; ++i) {
         const entry = regions[i];
-        if (entry.type === 'sum' || entry.type === 'greater' || entry.type === 'less') {
+        if (entry.type === 'sum' || entry.type === 'greater' || entry.type === 'less' || entry.type === 'equals') {
             if (entry.indices.length > 1) {
                 const { totalCombinations: combinations, minNumberOfPipsUsed, unusedPipsValues } = getCombinations(entry.target, entry.indices.length, entry.type);
                 entry.combinations = combinations;
@@ -1140,48 +1148,48 @@ const updateRegionsAndDominoPartCounts = (subtractValue = -1) => {
     removeCombinations()
 }
 
-const updateEqualsRegions = () => {
-    entryLoop: for (const [index, entry] of regions.entries()) {
-        if (entry.type === 'equals') {
-            const numberOfCells = entry.indices.length;
-            let numberOfPossibleValues = 0;
-            let validDominoParts = new Set();
-            for (const [dominoPart, count] of Object.entries(dominoPartCounts).map(([key, value]) => [Number(key), value])) {
-                if (count >= numberOfCells) {
-                    numberOfPossibleValues += 1;
-                    validDominoParts.add(dominoPart);
-                }
-                // if (numberOfPossibleValues > 1) {
-                //     continue entryLoop;
-                // }
-            }
-            if (numberOfPossibleValues === 1) {
-                console.log(`replacing region ${JSON.stringify(entry.indices)} with ${validDominoParts.values().next().value}`)
-                regions.splice(index, 1);
-                for (const index of entry.indices) {
-                    const indexKey = `${index[0]},${index[1]}`;
-                    indicesToRegion[indexKey] = { type: 'sum', target: validDominoParts.values().next().value, numberOfCells: 1, indices: [index] };
-                    regions.push(indicesToRegion[indexKey]);
-                }
-            }
-            else if (numberOfPossibleValues > 1) {
-                for (const index of entry.indices) {
-                    const indexKey = `${index[0]},${index[1]}`;
-                    indicesToRegion[indexKey].combinations = new Set();
-                    indicesToRegion[indexKey].minNumberOfPipsUsed = {};
-                    for(const dominoPart of validDominoParts)
-                        indicesToRegion[indexKey].combinations.add(JSON.stringify({[dominoPart]: entry.indices.length}));
-                    for(const part of [0,1,2,3,4,5,6])
-                        indicesToRegion[indexKey].minNumberOfPipsUsed[part] = 0;
+// const updateEqualsRegions = () => {
+//     entryLoop: for (const [index, entry] of regions.entries()) {
+//         if (entry.type === 'equals') {
+//             const numberOfCells = entry.indices.length;
+//             let numberOfPossibleValues = 0;
+//             let validDominoParts = new Set();
+//             for (const [dominoPart, count] of Object.entries(dominoPartCounts).map(([key, value]) => [Number(key), value])) {
+//                 if (count >= numberOfCells) {
+//                     numberOfPossibleValues += 1;
+//                     validDominoParts.add(dominoPart);
+//                 }
+//                 // if (numberOfPossibleValues > 1) {
+//                 //     continue entryLoop;
+//                 // }
+//             }
+//             if (numberOfPossibleValues === 1) {
+//                 console.log(`replacing region ${JSON.stringify(entry.indices)} with ${validDominoParts.values().next().value}`)
+//                 regions.splice(index, 1);
+//                 for (const index of entry.indices) {
+//                     const indexKey = `${index[0]},${index[1]}`;
+//                     indicesToRegion[indexKey] = { type: 'sum', target: validDominoParts.values().next().value, numberOfCells: 1, indices: [index] };
+//                     regions.push(indicesToRegion[indexKey]);
+//                 }
+//             }
+//             else if (numberOfPossibleValues > 1) {
+//                 for (const index of entry.indices) {
+//                     const indexKey = `${index[0]},${index[1]}`;
+//                     indicesToRegion[indexKey].combinations = new Set();
+//                     indicesToRegion[indexKey].minNumberOfPipsUsed = {};
+//                     for(const dominoPart of validDominoParts)
+//                         indicesToRegion[indexKey].combinations.add(JSON.stringify({[dominoPart]: entry.indices.length}));
+//                     for(const part of [0,1,2,3,4,5,6])
+//                         indicesToRegion[indexKey].minNumberOfPipsUsed[part] = 0;
 
-                    indicesToRegion[indexKey].target = validDominoParts;
-                }
-            }
-            else if (numberOfPossibleValues === 0)
-                return { type: INVALID_ARRANGEMENT, cells: entry.indices, reason: `equals region has no valid values` };
-        }
-    }
-}
+//                     indicesToRegion[indexKey].target = validDominoParts;
+//                 }
+//             }
+//             else if (numberOfPossibleValues === 0)
+//                 return { type: INVALID_ARRANGEMENT, cells: entry.indices, reason: `equals region has no valid values` };
+//         }
+//     }
+// }
 
 
 
@@ -1198,13 +1206,6 @@ const runRules = (silenced = false) => {
     let result = updateRegionsAndDominoPartCounts();
     if (result?.type !== INVALID_ARRANGEMENT) {
         result = runUntilNoDefinitePlacements(silenced);
-        if (result?.type !== INVALID_ARRANGEMENT && result.foundPlacements.length === 0) {
-            if (result?.type !== INVALID_ARRANGEMENT) {
-                result = updateEqualsRegions();
-                if (result?.type !== INVALID_ARRANGEMENT)
-                    result = runUntilNoDefinitePlacements(silenced);
-            }
-        }
     }
     return result
 }
@@ -1255,11 +1256,6 @@ const runUntilNoDefinitePlacements = (silenced) => {
     return result;
 }
 
-
-// updateSumMultipleOfSixAndZeroes();
-// updateCellCounts();
-// updateEqualsRegions();
-// runRules()
 
 // first, try to place anything down using the simplest rule.
 // if that doesn't work, try updating the equals and then trying to place something down using the simplest rule again.
@@ -1345,9 +1341,8 @@ export const solve = async () => {
 
     getBoardCoords(board);
     updateRegionsAndDominoPartCounts();
-    updateEqualsRegions();
 
-    initialIndicesToRegions = {...indicesToRegion};
+    initialIndicesToRegions = structuredClone(indicesToRegion);
 
     updateStructure();
 
@@ -1355,7 +1350,7 @@ export const solve = async () => {
 
     const singlePlacementCells = Array.from(validCellsToDirections.entries()).filter(([cell, direction]) => direction.length === 1);
     if (singlePlacementCells.length > 0)
-        finalSolution.push({ singlePlacementCells, oneDirectionFromDominoEliminationCells, indicesToRegionCopy: {...indicesToRegion } });
+        finalSolution.push({ singlePlacementCells, oneDirectionFromDominoEliminationCells, indicesToRegionCopy: structuredClone(indicesToRegion) });
 
 
 
