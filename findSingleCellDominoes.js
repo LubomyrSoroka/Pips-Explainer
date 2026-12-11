@@ -228,14 +228,31 @@ const getEquivalentSets = () => {
 
         // delete the dominoes from these sets from all other sets.
 
-        for(const [coordPairs, setToDelete] of dominoSetsToDelete){
+        nextSetToDelete: for(const [coordPairs, setToDelete] of dominoSetsToDelete){
+
+                    // if any of the coords have a direction such that the other cell from that direction is equal to
+                    // any of the coordPairs from setToDelete
+                    // then you can go to the next setToDelete
+                    // because then it's possible to place the down the n dominoes in less than n ways.
+
+            for(const value of setToDelete)
+                for(const coords of coordPairs){
+                    const directions = dominoCellPairToDirections[coords + `${value[0]},${value[1]}`];
+                    for (const direction of directions) {
+                        const otherCoordsFromOriginal = getOtherIndexString(coords, direction);
+                        const coordsString =  `${otherCoordsFromOriginal[0]},${otherCoordsFromOriginal[1]}`
+                        if(coordPairs.includes(coordsString))
+                            continue nextSetToDelete;
+                    }
+                }
+
             for(let [otherCoords, set] of dominoSets) {
 
-                //if(!setsEqual(set, setToDelete)){
+                // don't delete the dominoes from the original placements themselves.
                 if(!coordPairs.includes(otherCoords)){
 
+                    // don't delete the domino from the cell in the other direction of the original placements
                     nextValueToDelete: for(const value of setToDelete){
-
                         for(const coords of coordPairs){
                             const directions = dominoCellPairToDirections[coords + `${value[0]},${value[1]}`];
                             for (const direction of directions) {
@@ -243,32 +260,25 @@ const getEquivalentSets = () => {
                                 const coordsString =  `${otherCoordsFromOriginal[0]},${otherCoordsFromOriginal[1]}`
                                 if (otherCoords === coordsString)
                                     continue nextValueToDelete;
-                                if(coordPairs.includes(coordsString))
-                                    continue nextValueToDelete;
+                                }
                             }
-                        }
 
-                        // set = set.difference(setToDelete);
-
-                        // // if you actually deleted something from this other set.
-                        // if(!setsEqual(set, oldSet)){
-                        //     deletedValue = true;
-                        //     dominoesPerCell[otherCoords]= set;
-                        // }
-                        const removed = set.delete(value);
-                        if(removed){
-                            deletedValue = true;
-                            // could you check immediately if there's only one value and only one orientation of the domino?
-                            // if so, then just place it down and run the more basic rules. Explain that the domino was placed because
-                            // placements were removed from the coords at all coordsPairs.
-                            if(set.size === 1){
-                                // if it's only valid in one orientation, then add that and quit the function.
-
+                            // if you actually deleted something from this other set.
+                            // if(!setsEqual(set, oldSet)){
+                            //     deletedValue = true;
+                            //     dominoesPerCell[otherCoords]= set;
+                            // }
+                            const removed = set.delete(value);
+                            if(removed){
+                                deletedValue = true;
+                                // could you check immediately if there's only one value and only one orientation of the domino?
+                                // if so, then just place it down and run the more basic rules. Explain that the domino was placed because
+                                // placements were removed from the coords at all coordsPairs.
+                                if(set.size === 1){
+                                    // if it's only valid in one orientation, then add that and quit the function.
+                                }
                             }
-                        }
-
                     }
-
                 }
             }
         }
