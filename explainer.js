@@ -42,7 +42,7 @@ export const getOtherIndexString = (stringCoords, direction) => {
     }
 }
 
-import { getCombinations, removeCombinations } from "./GetCombinations.js";
+import { getCombinations, removeCombinations, testCombinations } from "./GetCombinations.js";
 import { updateCombinations } from "./GetCombinations.js";
 import { resetPlaced } from "./draw/putDominoOnBoard.js";
 
@@ -67,6 +67,13 @@ export const resetIndicesAndRegions = (originalConditionsPointer, originalRegion
     regions = originalRegionsPointer;
 }
 
+export const resetPartCounts = (originalDominoPartCounts) => {
+    dominoPartCounts = originalDominoPartCounts;
+}
+
+export const copyPartCounts = (dominoPartCountsCopy) => {
+    dominoPartCounts = structuredClone(dominoPartCountsCopy);
+}
 export const adjustConditions = (modifications) => {
     for (const modification of modifications) {
         const modificationCellKey = `${modification.cell[0]},${modification.cell[1]}`;
@@ -1087,6 +1094,17 @@ const updateRegionsAndDominoPartCounts = (subtractValue = -1) => {
     // say you go through a 15 region in 3 cells. Possible combos are 5,5,5 or 6,4,5.
     // if you don't go through the 12 region first, then it's possible you wouldn't be able to eliminate the 6,4,5 region in the case that you only have 2 6 domino halves in total left.
     // so after decreasing domino pip counts, it's necessary to go through every >1 size combo region again?
+
+    // dominoPartCounts represents the number of available pips you have to use on regions that do not have a single known combination.
+
+
+    // getCombinations makes use of dominoPartCounts to know if a certain combinations may be invalid.
+    // however the following loop doesn't go through the regions in order so later removeCombinations is called to clean up any
+    // invalid combinations.
+    // e.g., say you have only one 4 and there is sum in one cell equal to 4. If you go through a 4 in two cells before you visit this one,
+    // it may mistakenly conclude that one valid combination for the 4 is "0+4".
+    // so a better solution could have just been to check one cell sums first and known equals regions first.
+    // but instead it checks all the regions again to see for invalid combinations like "0+4".
     for (let i = 0; i < regions.length; ++i) {
         const entry = regions[i];
         if (entry.type === 'sum' || entry.type === 'greater' || entry.type === 'less' || entry.type === 'equals') {
@@ -1125,6 +1143,7 @@ const updateRegionsAndDominoPartCounts = (subtractValue = -1) => {
                 //     for (const pipsValue of Object.keys(minNumberOfPipsUsed).map(Number)) {
                 //         dominoPartCounts[pipsValue] -= minNumberOfPipsUsed[pipsValue];
                 //     }
+
             }
             else if (entry.indices.length === 1 && entry.type === 'sum' && validIndices.has(entry.indices[0].join(','))) {
                 --dominoPartCounts[entry.target];
@@ -1145,7 +1164,17 @@ const updateRegionsAndDominoPartCounts = (subtractValue = -1) => {
         if (Object.values(dominoPartCounts).some(val => val < 0))
             return { type: INVALID_ARRANGEMENT, reason: `One of the domino part counts is below 0: ${JSON.stringify(dominoPartCounts)}` };
     }
-    removeCombinations()
+    
+    removeCombinations();
+
+    // for(const region of regions){
+    //     if(region?.minNumberOfPipsUsed)
+    //         for(const i of [0,1,2,3,4,5,6])
+    //             dominoPartCounts[i] -= region.minNumberOfPipsUsed[i];
+    // }
+
+
+    testCombinations();
 }
 
 // const updateEqualsRegions = () => {
@@ -1362,8 +1391,10 @@ export const solve = async () => {
             // remove the conditions from updating equals if it isn't necessary?
             result = lookAhead(result.possiblePlacements, result.allPossibleDominoPlacements);
         }
-        if (result?.type === INVALID_ARRANGEMENT)
+        if (result?.type === INVALID_ARRANGEMENT){
+            console.log(`solver failed: ${result?.reason}`)
             break;
+        }
     }
     if (iterations === MAX_ITERATIONS) {
         console.log("puzzle not solved, took too long")
