@@ -47,7 +47,7 @@
 
 import {
     dominoPartCounts, INVALID_ARRANGEMENT, regions, indicesToRegion, resetIndicesAndRegions, resetPartCounts,
-    copyPartCounts, copyIndicesAndRegions
+    copyPartCounts, copyIndicesAndRegions, hasDouble
 } from "./explainer.js";
 
 
@@ -55,13 +55,41 @@ const SUM = 'sum';
 const GREATER = 'greater';
 const LESS = 'less';
 const EQUALS = 'equals'
+const UNEQUAL = 'unequal';
 
-export const getCombinations = (target, numberOfCells, type = SUM) => {
-    const minNumberOfPipsUsed = {};
-    let unusedPipsValues = new Set([0, 1, 2, 3, 4, 5, 6]);
-    for (let i = 0; i <= 6; ++i) {
-        minNumberOfPipsUsed[i] = Infinity;
+//copied from chatgpt. This is for generating all combination for unequals regions.
+function generateCombinations(n, c) {
+    const result = [];
+
+    function backtrack(start, current) {
+        if (current.length === c) {
+            result.push([...current]);
+            return;
+        }
+
+        for (let i = start; i <= n; i++) {
+            current.push(i);
+            backtrack(i + 1, current);
+            current.pop();
+        }
     }
+    backtrack(1, []);
+
+    result.map(combination => {
+        const object = {0: 0, 1: 0, 2: 0, 3: 0, 4: 0, 5: 0, 6:0};
+        for(const value of combination){
+            object[value] = 1;
+        }
+        return object;
+    })
+
+    return result;
+}
+
+export const getCombinations = (target, numberOfCells, type = SUM, requiresDouble) => {
+    let minNumberOfPipsUsed = {0: Infinity, 1: Infinity, 2: Infinity, 3: Infinity, 4: Infinity, 5: Infinity, 6: Infinity};
+    let unusedPipsValues = new Set([0, 1, 2, 3, 4, 5, 6]);
+    let totalCombinations = new Set();
 
     let targets = [];
     switch (type) {
@@ -82,80 +110,98 @@ export const getCombinations = (target, numberOfCells, type = SUM) => {
             let numberOfPossibleValues = 0;
             let validDominoParts = new Set();
             for (const [dominoPart, count] of Object.entries(dominoPartCounts).map(([key, value]) => [Number(key), value])) {
+                if(requiresDouble && !hasDouble[dominoPart])
+                    continue;
                 if (count >= numberOfCells) {
                     numberOfPossibleValues += 1;
                     validDominoParts.add(dominoPart);
                 }
             }
-            const totalCombinations = new Set();
             const minNumberOfPipsUsed = {0: 0, 1: 0, 2: 0, 3: 0, 4: 0, 5: 0, 6: 0};
             for(const dominoPart of validDominoParts)
                 totalCombinations.add(JSON.stringify({[dominoPart]: numberOfCells}));
             if(validDominoParts.size === 1)
                 minNumberOfPipsUsed[validDominoParts.values().next().value] = numberOfCells;
-
             const unusedPipsValues = (new Set([0,1,2,3,4,5,6])).difference(validDominoParts);
-
+            return {totalCombinations, minNumberOfPipsUsed, unusedPipsValues};
+        case UNEQUAL:
+            totalCombinations = generateCombinations(6, numberOfCells);
+            for (const combination of totalCombinations) {
+                for (let i = 0; i <= 6; ++i)
+                    minNumberOfPipsUsed[i] = Math.min(minNumberOfPipsUsed[i], combination[i] ?? 0);
+                unusedPipsValues = unusedPipsValues.difference(new Set(Object.keys(combination).map(Number)));
+            }
+            totalCombinations.map(combination => JSON.stringify(combination));
             return {totalCombinations, minNumberOfPipsUsed, unusedPipsValues};
     }
-    let totalCombinations = new Set();
-    for (const target of targets) {
-        let numberOfSummands = 2;
-        let combinations = new Set();
-        for (let i = 0; i <= Math.floor(target / 2); ++i) {
-            if (target - i === i) {
-                combinations.add(JSON.stringify({ [i]: 2 }));
-            } else {
-                combinations.add(JSON.stringify({ [target - i]: 1, [i]: 1 }));
-            }
+    if(numberOfCells === 1){
+        for(const target of targets){
+            totalCombinations.add(JSON.stringify({[target]: 1}));
         }
-
-        while (numberOfSummands < numberOfCells) {
-            Array.from(combinations).forEach((combination) => {
-                combinations.delete(combination);
-                let combinationObjectOriginal = JSON.parse(combination);
-                let maxKey = -1;
-                let numberKeysOverSix = 0;
-                for (const key of Object.keys(combinationObjectOriginal).map(Number)) {
-                    if (key > maxKey)
-                        maxKey = key;
-                    if (key > 6)
-                        numberKeysOverSix++;
-                    if (numberKeysOverSix > 1)
-                        return;
+        unusedPipsValues = unusedPipsValues.difference(new Set(targets))
+        minNumberOfPipsUsed = {0: 0, 1:0, 2:0, 3:0, 4:0, 5:0, 6:0};
+        if(totalCombinations.size === 1)
+            minNumberOfPipsUsed[targets[0]] = 1;
+    }
+    else{
+        for (const target of targets) {
+            let numberOfSummands = 2;
+            let combinations = new Set();
+            for (let i = 0; i <= Math.floor(target / 2); ++i) {
+                if (target - i === i) {
+                    combinations.add(JSON.stringify({ [i]: 2 }));
+                } else {
+                    combinations.add(JSON.stringify({ [target - i]: 1, [i]: 1 }));
                 }
+            }
 
-                for (let i = 0; i <= Math.floor(maxKey / 2); ++i) {
-                    let combinationObject = { ...combinationObjectOriginal }
-                    combinationObject[maxKey] -= 1;
-                    if (combinationObject[maxKey] === 0)
-                        delete combinationObject[maxKey];
-                    combinationObject[i] = (combinationObject[i] ?? 0) + 1;
-                    combinationObject[maxKey - i] = (combinationObject[maxKey - i] ?? 0) + 1;
-                    combinations.add(JSON.stringify(combinationObject))
+            while (numberOfSummands < numberOfCells) {
+                Array.from(combinations).forEach((combination) => {
+                    combinations.delete(combination);
+                    let combinationObjectOriginal = JSON.parse(combination);
+                    let maxKey = -1;
+                    let numberKeysOverSix = 0;
+                    for (const key of Object.keys(combinationObjectOriginal).map(Number)) {
+                        if (key > maxKey)
+                            maxKey = key;
+                        if (key > 6)
+                            numberKeysOverSix++;
+                        if (numberKeysOverSix > 1)
+                            return;
+                    }
+
+                    for (let i = 0; i <= Math.floor(maxKey / 2); ++i) {
+                        let combinationObject = { ...combinationObjectOriginal }
+                        combinationObject[maxKey] -= 1;
+                        if (combinationObject[maxKey] === 0)
+                            delete combinationObject[maxKey];
+                        combinationObject[i] = (combinationObject[i] ?? 0) + 1;
+                        combinationObject[maxKey - i] = (combinationObject[maxKey - i] ?? 0) + 1;
+                        combinations.add(JSON.stringify(combinationObject))
+                    }
+                })
+                ++numberOfSummands;
+            }
+
+
+            for (const combination of combinations) {
+                let combinationObject = JSON.parse(combination);
+                // if this is an invalid combination or we don't have enough of a certain value, then disqualify this.
+
+                // is it necessary to check so early that combinationObject[value] has a value greater than dominoPartCounts[value]
+                if (Object.keys(combinationObject).some(value => Number(value) > 6 || combinationObject[value] > dominoPartCounts[value])) {
+                    //if (Object.keys(combinationObject).some(value => Number(value) > 6)) {
+                    combinations.delete(combination);
+                    continue;
                 }
-            })
-            ++numberOfSummands;
-        }
-
-
-        for (const combination of combinations) {
-            let combinationObject = JSON.parse(combination);
-            // if this is an invalid combination or we don't have enough of a certain value, then disqualify this.
-
-            // is it necessary to check so early that combinationObject[value] has a value greater than dominoPartCounts[value]
-            if (Object.keys(combinationObject).some(value => Number(value) > 6 || combinationObject[value] > dominoPartCounts[value])) {
-                //if (Object.keys(combinationObject).some(value => Number(value) > 6)) {
-                combinations.delete(combination);
-                continue;
+                for (let i = 0; i <= 6; ++i) {
+                    minNumberOfPipsUsed[i] = Math.min(minNumberOfPipsUsed[i], combinationObject[i] ?? 0);
+                }
+                unusedPipsValues = unusedPipsValues.difference(new Set(Object.keys(combinationObject).map(Number)))
             }
-            for (let i = 0; i <= 6; ++i) {
-                minNumberOfPipsUsed[i] = Math.min(minNumberOfPipsUsed[i], combinationObject[i] ?? 0);
-            }
-            unusedPipsValues = unusedPipsValues.difference(new Set(Object.keys(combinationObject).map(Number)))
-        }
 
-        totalCombinations = new Set([...totalCombinations, ...combinations]);
+            totalCombinations = new Set([...totalCombinations, ...combinations]);
+        }
     }
     return { totalCombinations, minNumberOfPipsUsed, unusedPipsValues };
 }

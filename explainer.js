@@ -42,7 +42,7 @@ export const getOtherIndexString = (stringCoords, direction) => {
     }
 }
 
-import { getCombinations, removeCombinations, testCombinations } from "./GetCombinations.js";
+import { getCombinations, updateDominoPartCounts, removeCombinations, testCombinations } from "./GetCombinations.js";
 import { updateCombinations } from "./GetCombinations.js";
 import { resetPlaced } from "./draw/putDominoOnBoard.js";
 
@@ -76,6 +76,7 @@ export const copyPartCounts = (dominoPartCountsCopy) => {
 }
 export const adjustConditions = (modifications) => {
     for (const modification of modifications) {
+
         const modificationCellKey = `${modification.cell[0]},${modification.cell[1]}`;
         const regionCondition = indicesToRegion[modificationCellKey];
 
@@ -84,84 +85,92 @@ export const adjustConditions = (modifications) => {
             regionCondition.indices.splice(index, 1);
         }
 
-        if (regionCondition.type === 'sum') {
-            regionCondition.numberOfCells -= 1;
-            regionCondition.target -= modification.value;
-            const result = updateCombinations(regionCondition.combinations, modification.value);
-            if (result) {
-                const { unusedPipsValues, newCombinations } = result;
-                regionCondition.unusedPipsValues = unusedPipsValues;
-                regionCondition.combinations = newCombinations;
-            }
+        regionCondition.numberOfCells -= 1;
+        regionCondition.target -= modification.value;
+        const result = updateCombinations(regionCondition.combinations, modification.value);
+        if (result) {
+            const { unusedPipsValues, newCombinations } = result;
+            regionCondition.unusedPipsValues = unusedPipsValues;
+            regionCondition.combinations = newCombinations;
         }
-        else if (regionCondition.type === 'set') {
-            // regionCondition.indices.forEach(index => {
-            //     const indexKey = `${index[0]},${index[1]}`;
-            //     indicesToRegion[indexKey].target.delete(modification.value);
-            //     indicesToRegion[indexKey].numberOfCells -= 1;
-            // })
-            regionCondition.numberOfCells -= 1;
-            regionCondition.target.delete(modification.value);
-        }
-        else if (regionCondition.type === 'less') {
-            // regionCondition.indices.forEach(index => {
-            //     const indexKey = `${index[0]},${index[1]}`;
-            //     indicesToRegion[indexKey].target -= modification.value;
-            //     indicesToRegion[indexKey].numberOfCells -= 1;
-            // })
+        // if (regionCondition.type === 'sum') {
+        //     regionCondition.numberOfCells -= 1;
+        //     regionCondition.target -= modification.value;
+        //     const result = updateCombinations(regionCondition.combinations, modification.value);
+        //     if (result) {
+        //         const { unusedPipsValues, newCombinations } = result;
+        //         regionCondition.unusedPipsValues = unusedPipsValues;
+        //         regionCondition.combinations = newCombinations;
+        //     }
+        // }
+        // else if (regionCondition.type === 'set') {
+        //     // regionCondition.indices.forEach(index => {
+        //     //     const indexKey = `${index[0]},${index[1]}`;
+        //     //     indicesToRegion[indexKey].target.delete(modification.value);
+        //     //     indicesToRegion[indexKey].numberOfCells -= 1;
+        //     // })
+        //     regionCondition.numberOfCells -= 1;
+        //     regionCondition.target.delete(modification.value);
+        // }
+        // else if (regionCondition.type === 'less') {
+        //     // regionCondition.indices.forEach(index => {
+        //     //     const indexKey = `${index[0]},${index[1]}`;
+        //     //     indicesToRegion[indexKey].target -= modification.value;
+        //     //     indicesToRegion[indexKey].numberOfCells -= 1;
+        //     // })
 
-            regionCondition.numberOfCells -= 1;
-            regionCondition.target -= modification.value;
-            const result = updateCombinations(regionCondition.combinations, modification.value);
-            if (result) {
-                const { unusedPipsValues, newCombinations } = result;
-                regionCondition.unusedPipsValues = unusedPipsValues;
-                regionCondition.combinations = newCombinations;
-            }
-        }
-        else if (regionCondition.type === 'greater') {
-            // regionCondition.indices.forEach(index => {
-            //     const indexKey = `${index[0]},${index[1]}`;
-            //     indicesToRegion[indexKey].target -= modification.value;
-            //     indicesToRegion[indexKey].numberOfCells -= 1;
-            // })
-            regionCondition.numberOfCells -= 1;
-            regionCondition.target -= modification.value;
-            const result = updateCombinations(regionCondition.combinations, modification.value);
-            if (result) {
-                const { unusedPipsValues, newCombinations } = result;
-                regionCondition.unusedPipsValues = unusedPipsValues;
-                regionCondition.combinations = newCombinations;
-            }
-        }
-        else if (regionCondition.type === 'equals') {
-            // if you know one value from the equals, then set all of them to be a sum of that single value.
+        //     regionCondition.numberOfCells -= 1;
+        //     regionCondition.target -= modification.value;
+        //     const result = updateCombinations(regionCondition.combinations, modification.value);
+        //     if (result) {
+        //         const { unusedPipsValues, newCombinations } = result;
+        //         regionCondition.unusedPipsValues = unusedPipsValues;
+        //         regionCondition.combinations = newCombinations;
+        //     }
+        // }
+        // else if (regionCondition.type === 'greater') {
+        //     // regionCondition.indices.forEach(index => {
+        //     //     const indexKey = `${index[0]},${index[1]}`;
+        //     //     indicesToRegion[indexKey].target -= modification.value;
+        //     //     indicesToRegion[indexKey].numberOfCells -= 1;
+        //     // })
+        //     regionCondition.numberOfCells -= 1;
+        //     regionCondition.target -= modification.value;
+        //     const result = updateCombinations(regionCondition.combinations, modification.value);
+        //     if (result) {
+        //         const { unusedPipsValues, newCombinations } = result;
+        //         regionCondition.unusedPipsValues = unusedPipsValues;
+        //         regionCondition.combinations = newCombinations;
+        //     }
+        // }
+        // else if (regionCondition.type === 'equals') {
+        //     // if you know one value from the equals, then set all of them to be a sum of that single value.
 
-            // indices is all other indices (I literally splice out the current index near the top of the function)
-            regionCondition.indices.forEach(index => {
-                const indexKey = `${index[0]},${index[1]}`;
-                indicesToRegion[indexKey] = { type: 'sum', target: modification.value, numberOfCells: 1, indices: [index] };
-                regions.push(indicesToRegion[indexKey]);
-            })
+        //     // indices is all other indices (I literally splice out the current index near the top of the function)
+        //     regionCondition.indices.forEach(index => {
+        //         const indexKey = `${index[0]},${index[1]}`;
+        //         indicesToRegion[indexKey] = { type: 'sum', target: modification.value, numberOfCells: 1, indices: [index] };
+        //         regions.push(indicesToRegion[indexKey]);
+        //     })
 
-            indicesToRegion[modificationCellKey].target = 0;
-            indicesToRegion[modificationCellKey].numberOfCells = 0;
-            delete indicesToRegion[modificationCellKey].combinations;
-            delete indicesToRegion[modificationCellKey].unusedPipsValues;
-            delete indicesToRegion[modificationCellKey].minNumberOfPipsUsed;
+        //     indicesToRegion[modificationCellKey].target = 0;
+        //     indicesToRegion[modificationCellKey].numberOfCells = 0;
+        //     delete indicesToRegion[modificationCellKey].combinations;
+        //     delete indicesToRegion[modificationCellKey].unusedPipsValues;
+        //     delete indicesToRegion[modificationCellKey].minNumberOfPipsUsed;
 
-            // --regionCondition.numberOfCells;
-            // indicesToRegion[modificationCellKey].combinations = {0: 0, 1: 0, 2: 0, 3: 0, 4: 0, 5: 0, 6: 0, [modification.value]: regionCondition.numberOfCells};
-            // indicesToRegion[modificationCellKey].unusedPipsValues = ;
+        //     // --regionCondition.numberOfCells;
+        //     // indicesToRegion[modificationCellKey].combinations = {0: 0, 1: 0, 2: 0, 3: 0, 4: 0, 5: 0, 6: 0, [modification.value]: regionCondition.numberOfCells};
+        //     // indicesToRegion[modificationCellKey].unusedPipsValues = ;
 
 
 
-            // no need for this because the value would already get replaced.
-            //delete indicesToRegion[modificationCellKey];
+        //     // no need for this because the value would already get replaced.
+        //     //delete indicesToRegion[modificationCellKey];
 
-            regions.splice(regions.indexOf(regionCondition), 1);
+        //     regions.splice(regions.indexOf(regionCondition), 1);
 
-        }
+        // }
     }
 }
 
@@ -197,61 +206,66 @@ export const check = (row, col, domino, direction, flip) => {
 
 export const satisfiesRegionConditions = (row, col, dominoPart) => {
     const regionCondition = indicesToRegion[`${row},${col}`]
-    if (regionCondition.type === 'sum') {
 
-        if (regionCondition.numberOfCells === 1)
-            return dominoPart === regionCondition.target
-
-        // min value of a cell is (number of cells - 1) * 6 (the value you would need to put if all other cells were maxed)
-        // but what if it's two cells that equal to 3, then the min is just 0?
-        // to improve this, you can find the max that you can create with your current domino configuration.
-        // If you are missing or need to use some 6's, it could be different from what is currently calculated.
-        // let minDominoPart = Math.max(0, regionCondition.target - (regionCondition.numberOfCells - 1) * 6);
-        // max value of a cell is 6 if there the region cell count is greater than 1.
-        // let maxDominoPart = 6;
-
-        // return dominoPart >= minDominoPart && dominoPart <= regionCondition.target;
-
-        // e.g., if a cell is a region of 2 which sums to 12, then both are 6 so everything apart from 6 in unusedPipsValues.
-        return !regionCondition.unusedPipsValues.has(dominoPart);
-    }
-    else if (regionCondition.type === 'equals') {
-        // if we have determined that there are only certain values that the equals can contain, then check if this value is one of them.
-        // e.g. if you have an equals region with 4 cells, but you have 4 0's and 5 1's and less than 4 everything else, it must be either 4 or 5.
-        if (regionCondition?.requiresDouble) {
-            if (!hasDouble[dominoPart])
-                return false
-        }
-        // if (regionCondition.target) {
-        //     return regionCondition.target.has(dominoPart);
-        // }
-        return !regionCondition.unusedPipsValues.has(dominoPart);
-    }
-    else if (regionCondition.type === 'less') {
-        // if there is more than one cell, is there some special case to consider?
-        // return dominoPart < regionCondition.target;
-
-        // how is this different from just returning what's above? 
-        // An example: if you have one zeros and you have a less than 3 in 3 cells, then if you add a two in one cell, there would be no way of completing the other two.
-        // so (2, 0, 0) wouldn't be a valid combination and 2 could even be an invalid domino part to use here.
-        if (regionCondition.numberOfCells === 1)
-            return dominoPart < regionCondition.target;
-        return !regionCondition.unusedPipsValues.has(dominoPart);
-    }
-    else if (regionCondition.type === 'greater') {
-        if (regionCondition.numberOfCells === 1)
-            return dominoPart > regionCondition.target;
-
-        // let minDominoPart = Math.max(0, regionCondition.target + 1 - (regionCondition.numberOfCells - 1) * 6);
-        // return dominoPart >= minDominoPart && dominoPart <= regionCondition.target;
-        return !regionCondition.unusedPipsValues.has(dominoPart);
-    }
-    else if (regionCondition.type === 'empty') {
+    if(regionCondition.type === 'empty')
         return true;
-    }
-    else if (regionCondition.type === 'set') {
-        return regionCondition.target.has(dominoPart);
-    }
+    return !regionCondition.unusedPipsValues.has(dominoPart);
+
+    // if (regionCondition.type === 'sum') {
+
+    //     if (regionCondition.numberOfCells === 1)
+    //         return dominoPart === regionCondition.target
+
+    //     // min value of a cell is (number of cells - 1) * 6 (the value you would need to put if all other cells were maxed)
+    //     // but what if it's two cells that equal to 3, then the min is just 0?
+    //     // to improve this, you can find the max that you can create with your current domino configuration.
+    //     // If you are missing or need to use some 6's, it could be different from what is currently calculated.
+    //     // let minDominoPart = Math.max(0, regionCondition.target - (regionCondition.numberOfCells - 1) * 6);
+    //     // max value of a cell is 6 if there the region cell count is greater than 1.
+    //     // let maxDominoPart = 6;
+
+    //     // return dominoPart >= minDominoPart && dominoPart <= regionCondition.target;
+
+    //     // e.g., if a cell is a region of 2 which sums to 12, then both are 6 so everything apart from 6 in unusedPipsValues.
+    //     return !regionCondition.unusedPipsValues.has(dominoPart);
+    // }
+    // else if (regionCondition.type === 'equals') {
+    //     // if we have determined that there are only certain values that the equals can contain, then check if this value is one of them.
+    //     // e.g. if you have an equals region with 4 cells, but you have 4 0's and 5 1's and less than 4 everything else, it must be either 4 or 5.
+    //     if (regionCondition?.requiresDouble) {
+    //         if (!hasDouble[dominoPart])
+    //             return false
+    //     }
+    //     // if (regionCondition.target) {
+    //     //     return regionCondition.target.has(dominoPart);
+    //     // }
+    //     return !regionCondition.unusedPipsValues.has(dominoPart);
+    // }
+    // else if (regionCondition.type === 'less') {
+    //     // if there is more than one cell, is there some special case to consider?
+    //     // return dominoPart < regionCondition.target;
+
+    //     // how is this different from just returning what's above? 
+    //     // An example: if you have one zeros and you have a less than 3 in 3 cells, then if you add a two in one cell, there would be no way of completing the other two.
+    //     // so (2, 0, 0) wouldn't be a valid combination and 2 could even be an invalid domino part to use here.
+    //     if (regionCondition.numberOfCells === 1)
+    //         return dominoPart < regionCondition.target;
+    //     return !regionCondition.unusedPipsValues.has(dominoPart);
+    // }
+    // else if (regionCondition.type === 'greater') {
+    //     if (regionCondition.numberOfCells === 1)
+    //         return dominoPart > regionCondition.target;
+
+    //     // let minDominoPart = Math.max(0, regionCondition.target + 1 - (regionCondition.numberOfCells - 1) * 6);
+    //     // return dominoPart >= minDominoPart && dominoPart <= regionCondition.target;
+    //     return !regionCondition.unusedPipsValues.has(dominoPart);
+    // }
+    // else if (regionCondition.type === 'empty') {
+    //     return true;
+    // }
+    // else if (regionCondition.type === 'set') {
+    //     return regionCondition.target.has(dominoPart);
+    // }
 }
 
 export let validCellsToDirections = new Map();
@@ -267,7 +281,7 @@ initialDominoPartCounts = null;
 validIndices = new Set();
 
 
-const hasDouble = {
+export const hasDouble = {
     0: false,
     1: false,
     2: false,
@@ -1107,58 +1121,66 @@ const updateRegionsAndDominoPartCounts = (subtractValue = -1) => {
     // but instead it checks all the regions again to see for invalid combinations like "0+4".
     for (let i = 0; i < regions.length; ++i) {
         const entry = regions[i];
-        if (entry.type === 'sum' || entry.type === 'greater' || entry.type === 'less' || entry.type === 'equals') {
-            if (entry.indices.length > 1) {
-                const { totalCombinations: combinations, minNumberOfPipsUsed, unusedPipsValues } = getCombinations(entry.target, entry.indices.length, entry.type);
+        // if (entry.type === 'sum' || entry.type === 'greater' || entry.type === 'less' || entry.type === 'equals') {
+            // if (entry.indices.length > 1) {
+            if(entry.type !== 'empty'){
+                if(entry?.combinations && entry.numberOfCells === 0)
+                    continue;
+                const { totalCombinations: combinations, minNumberOfPipsUsed, unusedPipsValues } = getCombinations(entry.target, entry.indices.length, entry.type, entry?.requiresDouble ?? false);
                 entry.combinations = combinations;
                 entry.unusedPipsValues = unusedPipsValues;
                 entry.minNumberOfPipsUsed = minNumberOfPipsUsed;
-                let numberOfNonZeroEntries = 0;
                 if (combinations.size === 0) {
                     return { type: INVALID_ARRANGEMENT, reason: `For the ${JSON.stringify(entry.indices)} region, there are no combinations of pips values that ${entry.type === 'sum' ? 'sum to' : entry.type === 'greater' ? 'are greater than' : 'are less than'} ${entry.target}.` }
                 }
                 else if (combinations.size === 1) {
-                    let onlyValue = -1;
+                    //updateDominoPartCounts(entry);
                     const firstCombo = JSON.parse(combinations.values().next().value);
-                    for (const key of Object.keys(firstCombo).map(Number)) {
-                        if (firstCombo[key] > 0) {
-                            ++numberOfNonZeroEntries;
-                            onlyValue = key;
-                        }
-                        if (numberOfNonZeroEntries > 1)
-                            break;
+                    for (const [pipsValue, numberOfPips] of Object.entries(firstCombo)) {
+                        dominoPartCounts[pipsValue] -= numberOfPips;
                     }
-                    if (numberOfNonZeroEntries === 1) {
-                        for (const index of entry.indices) {
-                            const indexKey = `${index[0]},${index[1]}`;
-                            indicesToRegion[indexKey] = { type: 'sum', target: onlyValue, numberOfCells: 1, indices: [index] }
-                            regions.push(indicesToRegion[indexKey]);
-                        }
-                        regions.splice(i--, 1);
-                    }
+
+                    //let onlyValue = -1;
+                    // for (const key of Object.keys(firstCombo).map(Number)) {
+                    //     if (firstCombo[key] > 0) {
+                    //         ++numberOfNonZeroEntries;
+                    //         onlyValue = key;
+                    //     }
+                    //     if (numberOfNonZeroEntries > 1)
+                    //         break;
+                    // }
+                    // if (numberOfNonZeroEntries === 1) {
+                    //     for (const index of entry.indices) {
+                    //         const indexKey = `${index[0]},${index[1]}`;
+                    //         indicesToRegion[indexKey] = { type: 'sum', target: onlyValue, numberOfCells: 1, indices: [index] }
+                    //         regions.push(indicesToRegion[indexKey]);
+                    //     }
+                    //     regions.splice(i--, 1);
+                    // }
                     // the min pip counts aren't subtracted here but rather when you get to the region within the loop instead.
-                }
+                //}
                 // let removeCombinations take care of this?
                 // if (numberOfNonZeroEntries !== 1)
                 //     for (const pipsValue of Object.keys(minNumberOfPipsUsed).map(Number)) {
                 //         dominoPartCounts[pipsValue] -= minNumberOfPipsUsed[pipsValue];
                 //     }
 
-            }
-            else if (entry.indices.length === 1 && entry.type === 'sum' && validIndices.has(entry.indices[0].join(','))) {
-                --dominoPartCounts[entry.target];
-            }
-            else if (entry.indices.length === 1 && entry.type === 'greater') {
-                if (entry.target === '5' && validIndices.has(entry.indices[0].join(','))) {
-                    indicesToRegion[indexKey] = { type: 'sum', target: 6, numberOfCells: 1, indices: [i] }
-                    --dominoPartCounts[6];
-                }
-            }
-            else if (entry.indices.length === 1 && entry.type === 'less' && validIndices.has(entry.indices[0].join(','))) {
-                if (entry.target === '1') {
-                    indicesToRegion[indexKey] = { type: 'sum', target: 0, numberOfCells: 1, indices: [i] }
-                    --dominoPartCounts[0];
-                }
+            //}
+            // else if (entry.indices.length === 1 && entry.type === 'sum' && validIndices.has(entry.indices[0].join(','))) {
+            //     --dominoPartCounts[entry.target];
+            // }
+            // else if (entry.indices.length === 1 && entry.type === 'greater') {
+            //     if (entry.target === '5' && validIndices.has(entry.indices[0].join(','))) {
+            //         indicesToRegion[indexKey] = { type: 'sum', target: 6, numberOfCells: 1, indices: [i] }
+            //         --dominoPartCounts[6];
+            //     }
+            // }
+            // else if (entry.indices.length === 1 && entry.type === 'less' && validIndices.has(entry.indices[0].join(','))) {
+            //     if (entry.target === '1') {
+            //         indicesToRegion[indexKey] = { type: 'sum', target: 0, numberOfCells: 1, indices: [i] }
+            //         --dominoPartCounts[0];
+            //     }
+            // }
             }
         }
         if (Object.values(dominoPartCounts).some(val => val < 0))
@@ -1392,7 +1414,7 @@ export const solve = async () => {
             result = lookAhead(result.possiblePlacements, result.allPossibleDominoPlacements);
         }
         if (result?.type === INVALID_ARRANGEMENT){
-            console.log(`solver failed: ${result?.reason}`)
+            console.log(`solver failed: ${result?.reason} at cells ${result?.cells}`)
             break;
         }
     }
