@@ -6,7 +6,6 @@ export let initialDominoPartCounts;
 export let dominoes;
 export let board;
 export let cellsToDirections;
-export let dominoPartCounts;
 export let oneDirectionFromDominoEliminationCells = new Set();
 //export let dominoPartCountHistory;
 
@@ -291,7 +290,7 @@ export const hasDouble = {
     6: false
 }
 
-dominoPartCounts = {
+export let dominoPartCounts = {
     0: 0,
     1: 0,
     2: 0,
@@ -300,6 +299,7 @@ dominoPartCounts = {
     5: 0,
     6: 0
 }
+
 let rowMin = 0;
 let colMin = 0;
 let rowMax = 0;
@@ -401,6 +401,7 @@ export const updateStructure = (silenced = false) => {
             hasOneDirectionCell = false;
             const originalConditionsPointer = indicesToRegion;
             const originalRegionsPointer = regions;
+            const originalDominoPartCounts = {...dominoPartCounts};
             for (const [i, j] of Array.from(validIndices).map(indices => indices.split(',').map(Number))) {
                 if (updatedStructureOnce && (!validCellsToDirections.get(`${i},${j}`) || validCellsToDirections.get(`${i},${j}`).length === 1)) {
                     continue;
@@ -435,6 +436,7 @@ export const updateStructure = (silenced = false) => {
                             hasValid = check(i, j, domino, direction, flip);
                             indicesToRegion = originalConditionsPointer;
                             regions = originalRegionsPointer;
+                            dominoPartCounts = originalDominoPartCounts;
                             if (hasValid)
                                 break outerDominoLoop;
                             //------------------------------------------------------------------------------------------------------------------------------------------------------
@@ -498,6 +500,8 @@ export const updateStructure = (silenced = false) => {
             const originalOneDirectionFromDominoEliminationCells = new Set(oneDirectionFromDominoEliminationCells);
             const originalSinglePossibilityCellsKeys = new Set(Array.from(validCellsToDirections.entries()).filter(([cell, directions]) => directions.length === 1).map(([cell, directions]) => cell));
             const originalWillBePlaced = new Set(willBePlaced);
+            const originalDominoPartCounts = {...dominoPartCounts};
+
             validCellsToDirections.set(`${i},${j}`, [direction])
             validCellsToDirections.delete(`${otherIndex[0]},${otherIndex[1]}`);
             cellCoordinatesToIgnore.add(`${otherIndex[0]},${otherIndex[1]}`);
@@ -506,6 +510,7 @@ export const updateStructure = (silenced = false) => {
             oneDirectionFromDominoEliminationCells = originalOneDirectionFromDominoEliminationCells;
             validIndices = new Set(originalValidIndices);
             cellCoordinatesToIgnore = originalCellCoordinatesToIgnore;
+            dominoPartCounts = originalDominoPartCounts;
 
             // what this can check is that if all directions but one lead to an invalid arragement, then you know what the orientation of the domino should be.
             // but how is this different from the validDirection.length === 1 check?
@@ -660,7 +665,8 @@ const rule_canOnlyBePlacedByOneDomino = (dominoes, silenced = false) => {
                             continue;
 
                         adjustConditions([{ cell: [i, j], value: domino[k] }]);
-                        let result = updateRegionsAndDominoPartCounts(domino[k]);
+                        --dominoPartCounts[domino[k]];
+                        let result = updateRegions();
                         if(result?.type === INVALID_ARRANGEMENT)
                             continue;
 
@@ -726,11 +732,14 @@ const rule_canOnlyBePlacedByOneDomino = (dominoes, silenced = false) => {
             let otherIndices = getOtherIndex([i, j], validDirection);
             let [index1, index2] = validFlipped ? [1, 0] : [0, 1];
             adjustConditions([{ cell: [i, j], value: validDomino[index1] }, { cell: otherIndices, value: validDomino[index2] }]);
-
+            --dominoPartCounts[validDomino[0]];
+            --dominoPartCounts[validDomino[1]];
+            updateRegions();
             // this value is used for checking if something is out of bounds.
             // but it is also used to check if a domino collides with another one.
             validIndices.delete(`${i},${j}`);
             validIndices.delete(`${otherIndices[0]},${otherIndices[1]}`);
+
 
             updateStructure(silenced);
             const singlePlacementCells = Array.from(validCellsToDirections).filter(([cell, directions]) => directions.length === 1);
@@ -821,6 +830,7 @@ const lookAhead = (leastOptionsPlacement, allPossiblePlacements) => {
     const originalValidCellsToDirections = structuredClone(validCellsToDirections);
     const originalCellCoordinatesToIgnore = new Set(cellCoordinatesToIgnore);
     const originalOneDirectionFromDominoEliminationCells = new Set(oneDirectionFromDominoEliminationCells);
+    const originalDominoPartCounts = {...dominoPartCounts};
     let lastAddedToFinalSolution = [];
 
     // to add to lastAddedToFinalSolution at the end???
@@ -843,15 +853,6 @@ const lookAhead = (leastOptionsPlacement, allPossiblePlacements) => {
     const minHeap = new MinHeap();
 
     allPossiblePlacements.forEach(possiblePlacements => {possiblePlacements.parent = null; minHeap.push(possiblePlacements, possiblePlacements.length)});
-
-    // allPossiblePlacements.forEach(possiblePlacements => {
-    //     const pseudoParent = new TreeNode(null, null);
-    //     const node = new TreeNode(possiblePlacements, pseudoParent);
-    //     minHeap.push(node, possiblePlacements.length)
-    //     pseudoParent.children ??= [];
-    //     psuedoParent.children.push(node);
-    // });
-
 
     while(!minHeap.isEmpty()){
 
@@ -881,6 +882,7 @@ const lookAhead = (leastOptionsPlacement, allPossiblePlacements) => {
             validIndices = new Set(originalValidIndices);
             foundDominoes = [...originalFoundDominoes];
             validCellsToDirections = structuredClone(originalValidCellsToDirections);
+            dominoPartCounts = {...originalDominoPartCounts};
 
             let node = currentNode;
             let depth = 0;
@@ -888,6 +890,8 @@ const lookAhead = (leastOptionsPlacement, allPossiblePlacements) => {
                 let optionToModify = node.value;
                 const otherIndices = getOtherIndex(optionToModify.cell, optionToModify.direction);
                 adjustConditions([{ cell: optionToModify.cell, value: optionToModify.domino[optionToModify.flipped ? 1 : 0] }, { cell: otherIndices, value: optionToModify.domino[optionToModify.flipped ? 0 : 1] }]);
+                --dominoPartCounts[optionToModify.domino[0]];
+                --dominoPartCounts[optionToModify.domino[1]];
                 validIndices.delete(`${optionToModify.cell[0]},${optionToModify.cell[1]}`);
                 validIndices.delete(`${otherIndices[0]},${otherIndices[1]}`);
                 foundDominoes.push(optionToModify.domino);
@@ -896,6 +900,8 @@ const lookAhead = (leastOptionsPlacement, allPossiblePlacements) => {
                 for (const definitePlacement of node.definitePlacements) {
                     const otherIndices = getOtherIndex(definitePlacement.cell, definitePlacement.direction);
                     adjustConditions([{ cell: definitePlacement.cell, value: definitePlacement.domino[definitePlacement.flipped ? 1 : 0] }, { cell: otherIndices, value: definitePlacement.domino[definitePlacement.flipped ? 0 : 1] }]);
+                    --dominoPartCounts[definitePlacement.domino[0]];
+                    --dominoPartCounts[definitePlacement.domino[1]];
                     validIndices.delete(`${definitePlacement.cell[0]},${definitePlacement.cell[1]}`);
                     validIndices.delete(`${otherIndices[0]},${otherIndices[1]}`);
                     foundDominoes.push(definitePlacement.domino);
@@ -903,6 +909,8 @@ const lookAhead = (leastOptionsPlacement, allPossiblePlacements) => {
                 node = node.parent;
                 ++depth;
             } while (node.value); // the pseudoParent node will have no dominoentry attached.
+
+            updateRegions();
             const topRootNode = node;
             let numberRootNodes = topRootNode.children.length;
 
@@ -912,6 +920,7 @@ const lookAhead = (leastOptionsPlacement, allPossiblePlacements) => {
             cellCoordinatesToIgnore = new Set(originalCellCoordinatesToIgnore);
             oneDirectionFromDominoEliminationCells = new Set(originalOneDirectionFromDominoEliminationCells);
             const originalWillBePlaced = new Set(willBePlaced);
+
             updateStructure(true);
 
             currentNode.singlePlacementCells = Array.from(validCellsToDirections).filter(([cell, directions]) => directions.length === 1);
@@ -925,6 +934,7 @@ const lookAhead = (leastOptionsPlacement, allPossiblePlacements) => {
             // I'm resetting some of the values here and some of them elsewhere...
             willBePlaced = originalWillBePlaced;
             cellCoordinatesToIgnore = originalCellCoordinatesToIgnore;
+
             if (result?.type === INVALID_ARRANGEMENT) {
 
                 let rootToCheck = currentNode;
@@ -942,10 +952,6 @@ const lookAhead = (leastOptionsPlacement, allPossiblePlacements) => {
 
 
                 let invalidRootCount = 0;
-                // for (let j = 0; j < numberRootNodes; ++j) {
-                //     if (roots[j].invalid)
-                //         invalidRootCount++;
-                // }
                 for(const child of topRootNode.children){
                     if (child.invalid)
                         invalidRootCount++;
@@ -958,14 +964,7 @@ const lookAhead = (leastOptionsPlacement, allPossiblePlacements) => {
                     validIndices = new Set(originalValidIndices);
                     foundDominoes = [...originalFoundDominoes];
                     validCellsToDirections = structuredClone(originalValidCellsToDirections);
-                    // for (let j = 0; j < numberRootNodes; ++j) {
-                    //     if (roots[j].invalid === false) {
-                    //         validOption = roots[j].value;
-                    //     }
-                    //     else {
-                    //         (invalidRoots[JSON.stringify(roots[j].value.cell)] ??= []).push(roots[j]);
-                    //     }
-                    // }
+                    dominoPartCounts = {...originalDominoPartCounts};
                     for(const child of topRootNode.children){
                         if (child.invalid === false) {
                             validOption = child.value;
@@ -1000,10 +999,16 @@ const lookAhead = (leastOptionsPlacement, allPossiblePlacements) => {
                     validIndices.delete(`${otherIndices[0]},${otherIndices[1]}`);
 
 
-                    // is this to the original indices pointer?
+                    // difference between adjust conditions and updateRegionsAndDominoPartCounts:
+                    // adjustConditions will alter the combinations so that it will take one less of the values you specified. 
+                    // updateRegionsAndDominoPartCounts 
                     adjustConditions([{ cell: validOption.cell, value: validOption.domino[validOption.flipped ? 1 : 0] }, { cell: otherIndices, value: validOption.domino[validOption.flipped ? 0 : 1] }]);
-                    updateStructure();
 
+                    // Am I sure that these part counts won't be subtracted already if the region has only one combination????
+                    --dominoPartCounts[validOption.domino[0]];
+                    --dominoPartCounts[validOption.domino[1]];
+                    updateRegions();
+                    updateStructure();
                     const singlePlacementCells = Array.from(validCellsToDirections).filter(([cell, directions]) => directions.length === 1);
                     finalSolution.push({indicesToRegionCopy: structuredClone(indicesToRegion), dominoEntry, reasoning, singlePlacementCells, additionalCellsThatGiveStructure: null, oneDirectionFromDominoEliminationCells });
 
@@ -1095,14 +1100,74 @@ export const alterOneCombinationRegion = (combinations, regionIndices) => {
 
 // updates the allowable combinations of each sum area based on the user's avaiable inputs.
 // e.g, if the user doesn't have a 4 and there are two cells with sum 9, then it must be made with 3 and 6 So update the counts for those halves.
-const updateRegionsAndDominoPartCounts = (subtractValue = -1) => {
+// const testValueOnCombinations = (i, j, subtractValue) => {
+
+//     --dominoPartCounts[subtractValue];
+//     const region = indicesToRegion[`${i},${j}`]
+
+//     if(region?.combinations)
+//         for(const combination of region.combinations) {
+//             const combinationObject = JSON.parse(combination)
+//             for(const [value, count] of combinationObject.entries)
+//                 if(dominoPartCounts[value] < count){
+//                     region.combination.delete(combination);
+//                     if(region.combinations.size === 0)
+//                         return {type: INVALID_ARRANGEMENT};
+//                     deleted = true;
+//                     return false;
+//                 }
+//         }
+
+    // dominoPartCounts = { ...initialDominoPartCounts }
+    // for (const domino of foundDominoes) {
+    //     dominoPartCounts[domino[0]] -= 1;
+    //     dominoPartCounts[domino[1]] -= 1;
+    // }
+
+    // for (let i = 0; i < regions.length; ++i) {
+    //     const entry = regions[i];
+    //         if(entry.type !== 'empty'){
+    //             if(entry?.combinations && entry.numberOfCells === 0)
+    //                 continue;
+    //             const { totalCombinations: combinations, minNumberOfPipsUsed, unusedPipsValues } = getCombinations(entry.target, entry.indices.length, entry.type, entry?.requiresDouble ?? false);
+    //             entry.combinations = combinations;
+    //             entry.unusedPipsValues = unusedPipsValues;
+    //             entry.minNumberOfPipsUsed = minNumberOfPipsUsed;
+    //             if (combinations.size === 0) {
+    //                 return { type: INVALID_ARRANGEMENT, reason: `For the ${JSON.stringify(entry.indices)} region, there are no combinations of pips values that ${entry.type === 'sum' ? 'sum to' : entry.type === 'greater' ? 'are greater than' : 'are less than'} ${entry.target}.` }
+    //             }
+    //             else if (combinations.size === 1) {
+    //                 //updateDominoPartCounts(entry);
+    //                 const firstCombo = JSON.parse(combinations.values().next().value);
+    //                 for (const [pipsValue, numberOfPips] of Object.entries(firstCombo)) {
+    //                     dominoPartCounts[pipsValue] -= numberOfPips;
+    //                 }
+    //         }
+    //     }
+    //     if (Object.values(dominoPartCounts).some(val => val < 0))
+    //         return { type: INVALID_ARRANGEMENT, reason: `One of the domino part counts is below 0: ${JSON.stringify(dominoPartCounts)}` };
+    // }
+//     if(deleted){
+//         updateRegions();
+//     }
+// }
+
+const updateRegions = () => {
+    let result = removeCombinations();
+    if(result?.type === INVALID_ARRANGEMENT)
+        return result
+    result = testCombinations();
+    if(result?.type === INVALID_ARRANGEMENT)
+        return result
+}
+
+const getInitialDominoPartCounts = () => {
+
     dominoPartCounts = { ...initialDominoPartCounts }
     for (const domino of foundDominoes) {
         dominoPartCounts[domino[0]] -= 1;
         dominoPartCounts[domino[1]] -= 1;
     }
-    if(subtractValue >= 0)
-        --dominoPartCounts[subtractValue];
 
     // say there is a 12 region in 2 cells that wasn't elimiated earlier. This must use two 6's.
     // say you go through a 15 region in 3 cells. Possible combos are 5,5,5 or 6,4,5.
@@ -1121,8 +1186,6 @@ const updateRegionsAndDominoPartCounts = (subtractValue = -1) => {
     // but instead it checks all the regions again to see for invalid combinations like "0+4".
     for (let i = 0; i < regions.length; ++i) {
         const entry = regions[i];
-        // if (entry.type === 'sum' || entry.type === 'greater' || entry.type === 'less' || entry.type === 'equals') {
-            // if (entry.indices.length > 1) {
             if(entry.type !== 'empty'){
                 if(entry?.combinations && entry.numberOfCells === 0)
                     continue;
@@ -1139,48 +1202,6 @@ const updateRegionsAndDominoPartCounts = (subtractValue = -1) => {
                     for (const [pipsValue, numberOfPips] of Object.entries(firstCombo)) {
                         dominoPartCounts[pipsValue] -= numberOfPips;
                     }
-
-                    //let onlyValue = -1;
-                    // for (const key of Object.keys(firstCombo).map(Number)) {
-                    //     if (firstCombo[key] > 0) {
-                    //         ++numberOfNonZeroEntries;
-                    //         onlyValue = key;
-                    //     }
-                    //     if (numberOfNonZeroEntries > 1)
-                    //         break;
-                    // }
-                    // if (numberOfNonZeroEntries === 1) {
-                    //     for (const index of entry.indices) {
-                    //         const indexKey = `${index[0]},${index[1]}`;
-                    //         indicesToRegion[indexKey] = { type: 'sum', target: onlyValue, numberOfCells: 1, indices: [index] }
-                    //         regions.push(indicesToRegion[indexKey]);
-                    //     }
-                    //     regions.splice(i--, 1);
-                    // }
-                    // the min pip counts aren't subtracted here but rather when you get to the region within the loop instead.
-                //}
-                // let removeCombinations take care of this?
-                // if (numberOfNonZeroEntries !== 1)
-                //     for (const pipsValue of Object.keys(minNumberOfPipsUsed).map(Number)) {
-                //         dominoPartCounts[pipsValue] -= minNumberOfPipsUsed[pipsValue];
-                //     }
-
-            //}
-            // else if (entry.indices.length === 1 && entry.type === 'sum' && validIndices.has(entry.indices[0].join(','))) {
-            //     --dominoPartCounts[entry.target];
-            // }
-            // else if (entry.indices.length === 1 && entry.type === 'greater') {
-            //     if (entry.target === '5' && validIndices.has(entry.indices[0].join(','))) {
-            //         indicesToRegion[indexKey] = { type: 'sum', target: 6, numberOfCells: 1, indices: [i] }
-            //         --dominoPartCounts[6];
-            //     }
-            // }
-            // else if (entry.indices.length === 1 && entry.type === 'less' && validIndices.has(entry.indices[0].join(','))) {
-            //     if (entry.target === '1') {
-            //         indicesToRegion[indexKey] = { type: 'sum', target: 0, numberOfCells: 1, indices: [i] }
-            //         --dominoPartCounts[0];
-            //     }
-            // }
             }
         }
         if (Object.values(dominoPartCounts).some(val => val < 0))
@@ -1189,59 +1210,8 @@ const updateRegionsAndDominoPartCounts = (subtractValue = -1) => {
     
     removeCombinations();
 
-    // for(const region of regions){
-    //     if(region?.minNumberOfPipsUsed)
-    //         for(const i of [0,1,2,3,4,5,6])
-    //             dominoPartCounts[i] -= region.minNumberOfPipsUsed[i];
-    // }
-
-
     testCombinations();
 }
-
-// const updateEqualsRegions = () => {
-//     entryLoop: for (const [index, entry] of regions.entries()) {
-//         if (entry.type === 'equals') {
-//             const numberOfCells = entry.indices.length;
-//             let numberOfPossibleValues = 0;
-//             let validDominoParts = new Set();
-//             for (const [dominoPart, count] of Object.entries(dominoPartCounts).map(([key, value]) => [Number(key), value])) {
-//                 if (count >= numberOfCells) {
-//                     numberOfPossibleValues += 1;
-//                     validDominoParts.add(dominoPart);
-//                 }
-//                 // if (numberOfPossibleValues > 1) {
-//                 //     continue entryLoop;
-//                 // }
-//             }
-//             if (numberOfPossibleValues === 1) {
-//                 console.log(`replacing region ${JSON.stringify(entry.indices)} with ${validDominoParts.values().next().value}`)
-//                 regions.splice(index, 1);
-//                 for (const index of entry.indices) {
-//                     const indexKey = `${index[0]},${index[1]}`;
-//                     indicesToRegion[indexKey] = { type: 'sum', target: validDominoParts.values().next().value, numberOfCells: 1, indices: [index] };
-//                     regions.push(indicesToRegion[indexKey]);
-//                 }
-//             }
-//             else if (numberOfPossibleValues > 1) {
-//                 for (const index of entry.indices) {
-//                     const indexKey = `${index[0]},${index[1]}`;
-//                     indicesToRegion[indexKey].combinations = new Set();
-//                     indicesToRegion[indexKey].minNumberOfPipsUsed = {};
-//                     for(const dominoPart of validDominoParts)
-//                         indicesToRegion[indexKey].combinations.add(JSON.stringify({[dominoPart]: entry.indices.length}));
-//                     for(const part of [0,1,2,3,4,5,6])
-//                         indicesToRegion[indexKey].minNumberOfPipsUsed[part] = 0;
-
-//                     indicesToRegion[indexKey].target = validDominoParts;
-//                 }
-//             }
-//             else if (numberOfPossibleValues === 0)
-//                 return { type: INVALID_ARRANGEMENT, cells: entry.indices, reason: `equals region has no valid values` };
-//         }
-//     }
-// }
-
 
 
 
@@ -1254,10 +1224,10 @@ export const isOutOfBoundsOrFilled = (row, col) => {
 const runRules = (silenced = false) => {
     // first time, this is fine. But on later calls, it's more efficient to just call updateRegions on everything.
     // or maybe you don't need to even call that as adjustcombinations could already be modifying the combinations.
-    let result = updateRegionsAndDominoPartCounts();
-    if (result?.type !== INVALID_ARRANGEMENT) {
-        result = runUntilNoDefinitePlacements(silenced);
-    }
+    //let result = updateRegionsAndDominoPartCounts();
+    //if (result?.type !== INVALID_ARRANGEMENT) {
+    result = runUntilNoDefinitePlacements(silenced);
+    //}
     return result
 }
 
@@ -1391,7 +1361,7 @@ export const solve = async () => {
     
 
     getBoardCoords(board);
-    updateRegionsAndDominoPartCounts();
+    getInitialDominoPartCounts(); // this will call GetCombinations which is a bit slower.
 
     initialIndicesToRegions = structuredClone(indicesToRegion);
 

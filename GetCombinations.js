@@ -189,8 +189,8 @@ export const getCombinations = (target, numberOfCells, type = SUM, requiresDoubl
                 // if this is an invalid combination or we don't have enough of a certain value, then disqualify this.
 
                 // is it necessary to check so early that combinationObject[value] has a value greater than dominoPartCounts[value]
-                if (Object.keys(combinationObject).some(value => Number(value) > 6 || combinationObject[value] > dominoPartCounts[value])) {
-                    //if (Object.keys(combinationObject).some(value => Number(value) > 6)) {
+                //if (Object.keys(combinationObject).some(value => Number(value) > 6 || combinationObject[value] > dominoPartCounts[value])) {
+                if (Object.keys(combinationObject).some(value => Number(value) > 6)) {
                     combinations.delete(combination);
                     continue;
                 }
@@ -222,29 +222,6 @@ export const updateCombinations = (previousCombinations, addedValue, oldMinPipCo
             newCombinations.add(JSON.stringify(newObject))
         }
     }
-
-    // can attempt to modify the dominoPartCounts directly from update.
-    // but then this may require reseting dominoPartCounts when this is called in lookahead.
-
-    // const minPipCounts = {}
-    // for (let i = 0; i <= 6; ++i)
-    //     minPipCounts[i] = Infinity;
-
-    // for (const combination of newCombinations) {
-    //     let combinationObject = JSON.parse(combination);
-    //     unusedPipsValues = unusedPipsValues.difference(new Set(Object.keys(combinationObject).map(Number)));
-    //     for (let i = 0; i <= 6; ++i)
-    //         minPipCounts[i] = Math.min(minPipCounts[i], combinationObject[i] ?? 0);
-    // }
-
-    // let modifiedDominoPartCounts = false;
-    // for (let i = 0; i <= 6; ++i) {
-    //     const difference = minPipCounts[i] - oldMinPipCounts[i];
-    //     if(difference > 0)
-    //         modifiedDominoPartCounts = true; 
-    //     dominoPartCounts[i] -= difference;
-    // }
-
 
     for (const combination of newCombinations) {
         let combinationObject = JSON.parse(combination);

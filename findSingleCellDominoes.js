@@ -1,4 +1,4 @@
-import { indicesToRegion, regions, validCellsToDirections, noRepeatPossibleDominoPlacements, dominoes, check, getOtherIndex, getOtherIndexString, adjustConditions, isOutOfBoundsOrFilled, foundDominoes, copyIndicesAndRegions, resetIndicesAndRegions, satisfiesRegionConditions, INVALID_ARRANGEMENT } from "./explainer.js"
+import { indicesToRegion, regions, validCellsToDirections, noRepeatPossibleDominoPlacements, dominoes, check, getOtherIndex, getOtherIndexString, adjustConditions, isOutOfBoundsOrFilled, foundDominoes, copyIndicesAndRegions, resetIndicesAndRegions, satisfiesRegionConditions, INVALID_ARRANGEMENT, dominoPartCounts } from "./explainer.js"
 
 export let dominoesPerCell = {};
 
