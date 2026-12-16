@@ -73,7 +73,7 @@ export const resetPartCounts = (originalDominoPartCounts) => {
 export const copyPartCounts = (dominoPartCountsCopy) => {
     dominoPartCounts = structuredClone(dominoPartCountsCopy);
 }
-export const adjustConditions = (modifications) => {
+export const adjustConditions = (modifications, modifyPartCounts = false) => {
     for (const modification of modifications) {
 
         const modificationCellKey = `${modification.cell[0]},${modification.cell[1]}`;
@@ -86,7 +86,7 @@ export const adjustConditions = (modifications) => {
 
         regionCondition.numberOfCells -= 1;
         regionCondition.target -= modification.value;
-        const result = updateCombinations(regionCondition.combinations, modification.value);
+        const result = updateCombinations(regionCondition.combinations, modification.value, modifyPartCounts);
         if (result) {
             const { unusedPipsValues, newCombinations } = result;
             regionCondition.unusedPipsValues = unusedPipsValues;
@@ -598,13 +598,15 @@ const rule_canOnlyBePlacedByOneDomino = (dominoes, silenced = false) => {
     let possibleDominoPlacementsSmallest = [];
     let possibleDominoPlacementsCurrent = [];
 
-    const originalConditionsPointer = indicesToRegion;
-    const originalRegionsPointer = regions;
+    // const originalIndicesToRegionValue = indicesToRegion;
+    // const originalRegionsValue = regions;
+
+    const { indicesToRegion: originalIndicesToRegionValue, regions: originalRegionsValue } = structuredClone({ indicesToRegion,  regions});
+
     const originalValidCellsToDirectionsValue = new Map(validCellsToDirections);
     let minPossiblePlacementsCount = Infinity;
     const allPossibleDominoPlacements = [];
 
-    const savedDominoEntries = [];
 
     nextCell: for (const [i, j] of Array.from(validCellsToDirections.keys()).map(key => key.split(',').map(Number))) {
         // this should check that you aren't placing the domino on a cell that already has a domino on it (not really checking that you're placing something out of bounds) 
@@ -660,12 +662,14 @@ const rule_canOnlyBePlacedByOneDomino = (dominoes, silenced = false) => {
                     const originalDominoPartCounts = {...dominoPartCounts};
                     for (let k = 0; k < flipCount; ++k) {
                         dominoPartCounts = {...originalDominoPartCounts};
-                        ({ indicesToRegion, regions } = structuredClone({ indicesToRegion: originalConditionsPointer, regions: originalRegionsPointer }));
+                        ({ indicesToRegion, regions } = structuredClone({ indicesToRegion: originalIndicesToRegionValue, regions: originalRegionsValue }));
                         if (!satisfiesRegionConditions(i, j, domino[k]))
                             continue;
 
-                        adjustConditions([{ cell: [i, j], value: domino[k] }]);
-                        --dominoPartCounts[domino[k]];
+                        adjustConditions([{ cell: [i, j], value: domino[k] }], true);
+                        // if the region you're placing the domino in has only one combination, then don't decrease the counts
+                        if(!indicesToRegion[key]?.combinations || indicesToRegion[key].combinations.size > 1)
+                            --dominoPartCounts[domino[k]];
                         let result = updateRegions();
                         if(result?.type === INVALID_ARRANGEMENT)
                             continue;
@@ -724,16 +728,19 @@ const rule_canOnlyBePlacedByOneDomino = (dominoes, silenced = false) => {
                 direction: validDirection,
                 flipped: validFlipped,
                 reason: reasoningOnlyOneDomino
-            }
-            savedDominoEntries.push(dominoEntry)
+            };
 
-            indicesToRegion = originalConditionsPointer;
-            regions = originalRegionsPointer;
+            // indicesToRegion = originalIndicesToRegionValue;
+            // regions = originalRegionsValue;
+            ({ indicesToRegion, regions } = structuredClone({ indicesToRegion: originalIndicesToRegionValue, regions: originalRegionsValue }));
             let otherIndices = getOtherIndex([i, j], validDirection);
             let [index1, index2] = validFlipped ? [1, 0] : [0, 1];
-            adjustConditions([{ cell: [i, j], value: validDomino[index1] }, { cell: otherIndices, value: validDomino[index2] }]);
-            --dominoPartCounts[validDomino[0]];
-            --dominoPartCounts[validDomino[1]];
+            adjustConditions([{ cell: [i, j], value: validDomino[index1] }, { cell: otherIndices, value: validDomino[index2] }], true);
+
+            if(!indicesToRegion[`${i},${j}`]?.combinations || indicesToRegion[`${i},${j}`].combinations.size > 1)
+                --dominoPartCounts[validDomino[0]];
+            if(!indicesToRegion[`${otherIndices[0]},${otherIndices[1]}`]?.combinations || indicesToRegion[`${otherIndices[0]},${otherIndices[1]}`].combinations.size > 1)
+                --dominoPartCounts[validDomino[1]];
             updateRegions();
             // this value is used for checking if something is out of bounds.
             // but it is also used to check if a domino collides with another one.
@@ -755,15 +762,16 @@ const rule_canOnlyBePlacedByOneDomino = (dominoes, silenced = false) => {
         // is it even necessary to check for the second condition in this or?
         // if nothing is added, would it just be undefined?
         else if (validCount === 0) {
-            indicesToRegion = originalConditionsPointer;
-            regions = originalRegionsPointer;
+            indicesToRegion = originalIndicesToRegionValue;
+            regions = originalRegionsValue;
             validCellsToDirections = originalValidCellsToDirectionsValue;
             return { type: INVALID_ARRANGEMENT, cells: [[i, j]], reason: `No domino can fit in this cell`, lastPlacements: foundAreasAndDominoes, pastSinglePlacementCells, pastOneDirectionFromDominoEliminationCells };
         }
     }
 
-    indicesToRegion = originalConditionsPointer;
-    regions = originalRegionsPointer;
+    // indicesToRegion = originalIndicesToRegionValue;
+    // regions = originalRegionsValue;
+    ({ indicesToRegion, regions } = structuredClone({ indicesToRegion: originalIndicesToRegionValue, regions: originalRegionsValue }));
     // validCellsToDirections = originalValidCellsToDirectionsValue;
 
     // but this isn't the same as what it was doing before because when it loops through the dominoes, it checks if 
@@ -808,8 +816,9 @@ const rule_canOnlyBePlacedByOneDomino = (dominoes, silenced = false) => {
         }
     }
 
-    indicesToRegion = originalConditionsPointer;
-    regions = originalRegionsPointer;
+    ({ indicesToRegion, regions } = structuredClone({ indicesToRegion: originalIndicesToRegionValue, regions: originalRegionsValue }));
+    // indicesToRegion = originalIndicesToRegionValue;
+    // regions = originalRegionsValue;
 
     return { foundPlacements: foundAreasAndDominoes, possiblePlacements: possibleDominoPlacementsSmallest, pastSinglePlacementCells, pastOneDirectionFromDominoEliminationCells, allPossibleDominoPlacements};
 }
@@ -889,9 +898,11 @@ const lookAhead = (leastOptionsPlacement, allPossiblePlacements) => {
             do {
                 let optionToModify = node.value;
                 const otherIndices = getOtherIndex(optionToModify.cell, optionToModify.direction);
-                adjustConditions([{ cell: optionToModify.cell, value: optionToModify.domino[optionToModify.flipped ? 1 : 0] }, { cell: otherIndices, value: optionToModify.domino[optionToModify.flipped ? 0 : 1] }]);
-                --dominoPartCounts[optionToModify.domino[0]];
-                --dominoPartCounts[optionToModify.domino[1]];
+                adjustConditions([{ cell: optionToModify.cell, value: optionToModify.domino[optionToModify.flipped ? 1 : 0] }, { cell: otherIndices, value: optionToModify.domino[optionToModify.flipped ? 0 : 1] }], true);
+                if(!indicesToRegion[optionToModify.cell.join(',')]?.combinations || indicesToRegion[optionToModify.cell.join(',')].combinations.size > 1)
+                    --dominoPartCounts[optionToModify.domino[0]];
+                if(!indicesToRegion[otherIndices.join(',')]?.combinations || indicesToRegion[otherIndices.join(',')].combinations.size > 1)
+                    --dominoPartCounts[optionToModify.domino[1]];
                 validIndices.delete(`${optionToModify.cell[0]},${optionToModify.cell[1]}`);
                 validIndices.delete(`${otherIndices[0]},${otherIndices[1]}`);
                 foundDominoes.push(optionToModify.domino);
@@ -899,9 +910,11 @@ const lookAhead = (leastOptionsPlacement, allPossiblePlacements) => {
                 // add the definite placements to the final solution
                 for (const definitePlacement of node.definitePlacements) {
                     const otherIndices = getOtherIndex(definitePlacement.cell, definitePlacement.direction);
-                    adjustConditions([{ cell: definitePlacement.cell, value: definitePlacement.domino[definitePlacement.flipped ? 1 : 0] }, { cell: otherIndices, value: definitePlacement.domino[definitePlacement.flipped ? 0 : 1] }]);
-                    --dominoPartCounts[definitePlacement.domino[0]];
-                    --dominoPartCounts[definitePlacement.domino[1]];
+                    adjustConditions([{ cell: definitePlacement.cell, value: definitePlacement.domino[definitePlacement.flipped ? 1 : 0] }, { cell: otherIndices, value: definitePlacement.domino[definitePlacement.flipped ? 0 : 1] }], true);
+                    if(!indicesToRegion[definitePlacement.cell.join(',')]?.combinations || indicesToRegion[definitePlacement.cell.join(',')].combinations.size > 1)
+                        --dominoPartCounts[definitePlacement.domino[0]];
+                    if(!indicesToRegion[otherIndices.join(',')]?.combinations || indicesToRegion[otherIndices.join(',')].combinations.size > 1)
+                        --dominoPartCounts[definitePlacement.domino[1]];
                     validIndices.delete(`${definitePlacement.cell[0]},${definitePlacement.cell[1]}`);
                     validIndices.delete(`${otherIndices[0]},${otherIndices[1]}`);
                     foundDominoes.push(definitePlacement.domino);
@@ -1002,11 +1015,11 @@ const lookAhead = (leastOptionsPlacement, allPossiblePlacements) => {
                     // difference between adjust conditions and updateRegionsAndDominoPartCounts:
                     // adjustConditions will alter the combinations so that it will take one less of the values you specified. 
                     // updateRegionsAndDominoPartCounts 
-                    adjustConditions([{ cell: validOption.cell, value: validOption.domino[validOption.flipped ? 1 : 0] }, { cell: otherIndices, value: validOption.domino[validOption.flipped ? 0 : 1] }]);
-
-                    // Am I sure that these part counts won't be subtracted already if the region has only one combination????
-                    --dominoPartCounts[validOption.domino[0]];
-                    --dominoPartCounts[validOption.domino[1]];
+                    adjustConditions([{ cell: validOption.cell, value: validOption.domino[validOption.flipped ? 1 : 0] }, { cell: otherIndices, value: validOption.domino[validOption.flipped ? 0 : 1] }], true);
+                    if(!indicesToRegion[validOption.cell.join(',')]?.combinations || indicesToRegion[validOption.cell.join(',')].combinations.size > 1)
+                        --dominoPartCounts[validOption.domino[0]];
+                    if(!indicesToRegion[otherIndices.join(',')]?.combinations || indicesToRegion[otherIndices.join(',')].combinations.size > 1)
+                        --dominoPartCounts[validOption.domino[1]];
                     updateRegions();
                     updateStructure();
                     const singlePlacementCells = Array.from(validCellsToDirections).filter(([cell, directions]) => directions.length === 1);

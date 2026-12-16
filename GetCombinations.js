@@ -208,7 +208,7 @@ export const getCombinations = (target, numberOfCells, type = SUM, requiresDoubl
 
 
 // assumes previous valid combinations and the new pip value that you added.
-export const updateCombinations = (previousCombinations, addedValue, oldMinPipCounts = null) => {
+export const updateCombinations = (previousCombinations, addedValue, modifyPartCounts = false) => {
     if (!previousCombinations)
         return;
     let newCombinations = new Set();
@@ -226,6 +226,11 @@ export const updateCombinations = (previousCombinations, addedValue, oldMinPipCo
     for (const combination of newCombinations) {
         let combinationObject = JSON.parse(combination);
         unusedPipsValues = unusedPipsValues.difference(new Set(Object.keys(combinationObject).map(Number)));
+    }
+    if(modifyPartCounts && newCombinations.size === 1) {
+       for(const [value, count] of Object.entries(JSON.parse(newCombinations.values().next().value))) 
+            dominoPartCounts[value] -= count;
+
     }
 
     // return whether you modified the dominoPartCounts.
