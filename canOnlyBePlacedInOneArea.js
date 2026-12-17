@@ -1,4 +1,4 @@
-import { dominoes, updateStructure, validIndices, validCellsToDirections, check, adjustConditions, satisfiesRegionConditions, copyIndicesAndRegions, resetIndicesAndRegions, foundDominoes, finalSolution, getOtherIndex, isOutOfBoundsOrFilled, noRepeatPossibleDominoPlacements } from "./explainer.js"
+import { dominoes, updateStructure, validIndices, validCellsToDirections, check, adjustConditions, satisfiesRegionConditions, copyIndicesAndRegions, resetIndicesAndRegions, foundDominoes, finalSolution, getOtherIndex, isOutOfBoundsOrFilled, noRepeatPossibleDominoPlacements, updateRegions, dominoPartCounts } from "./explainer.js"
 import { updateDominoesPerCell } from "./findSingleCellDominoes.js"
 
 const reasoningOnlyOneArea =  `Added because this is the only valid position this particular domino can go in.`;
@@ -72,7 +72,13 @@ export const findSinglePlacements = (originalConditionsPointer, originalRegionsP
 
             let otherIndices = getOtherIndex(placements[0].cell, placements[0].direction);
             let [index1, index2] = placements[0].flipped ? [1, 0] : [0, 1];
-            adjustConditions([{ cell: placements[0].cell, value: JSON.parse(domino)[index1] }, { cell: otherIndices, value: JSON.parse(domino)[index2] }]);
+            adjustConditions([{ cell: placements[0].cell, value: JSON.parse(domino)[index1] }, { cell: otherIndices, value: JSON.parse(domino)[index2] }], true);
+            if(!originalConditionsPointer[placements[0].cell.join(',')]?.combinations || originalConditionsPointer[placements[0].cell.join(',')].combinations.size > 1)
+                --dominoPartCounts[JSON.parse(domino)[index1]];
+            if(!originalConditionsPointer[otherIndices.join(',')]?.combinations || originalConditionsPointer[otherIndices.join(',')].combinations.size > 1)
+                --dominoPartCounts[JSON.parse(domino)[index2]];
+            updateRegions();
+
             // this value is used for checking if something is out of bounds.
             // but it is also used to check if a domino collides with another one.
             validIndices.delete(`${placements[0].cell[0]},${placements[0].cell[1]}`);

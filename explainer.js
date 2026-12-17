@@ -601,7 +601,7 @@ const rule_canOnlyBePlacedByOneDomino = (dominoes, silenced = false) => {
     // const originalIndicesToRegionValue = indicesToRegion;
     // const originalRegionsValue = regions;
 
-    const { indicesToRegion: originalIndicesToRegionValue, regions: originalRegionsValue } = structuredClone({ indicesToRegion,  regions});
+    let { indicesToRegion: originalIndicesToRegionValue, regions: originalRegionsValue } = structuredClone({ indicesToRegion,  regions});
 
     const originalValidCellsToDirectionsValue = new Map(validCellsToDirections);
     let minPossiblePlacementsCount = Infinity;
@@ -742,6 +742,7 @@ const rule_canOnlyBePlacedByOneDomino = (dominoes, silenced = false) => {
             if(!indicesToRegion[`${otherIndices[0]},${otherIndices[1]}`]?.combinations || indicesToRegion[`${otherIndices[0]},${otherIndices[1]}`].combinations.size > 1)
                 --dominoPartCounts[validDomino[1]];
             updateRegions();
+            ({ indicesToRegion: originalIndicesToRegionValue, regions: originalRegionsValue } = structuredClone({ indicesToRegion,  regions}));
             // this value is used for checking if something is out of bounds.
             // but it is also used to check if a domino collides with another one.
             validIndices.delete(`${i},${j}`);
@@ -816,7 +817,7 @@ const rule_canOnlyBePlacedByOneDomino = (dominoes, silenced = false) => {
         }
     }
 
-    ({ indicesToRegion, regions } = structuredClone({ indicesToRegion: originalIndicesToRegionValue, regions: originalRegionsValue }));
+    //({ indicesToRegion, regions } = structuredClone({ indicesToRegion: originalIndicesToRegionValue, regions: originalRegionsValue }));
     // indicesToRegion = originalIndicesToRegionValue;
     // regions = originalRegionsValue;
 
@@ -1165,7 +1166,7 @@ export const alterOneCombinationRegion = (combinations, regionIndices) => {
 //     }
 // }
 
-const updateRegions = () => {
+export const updateRegions = () => {
     let result = removeCombinations();
     if(result?.type === INVALID_ARRANGEMENT)
         return result

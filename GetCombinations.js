@@ -209,7 +209,7 @@ export const getCombinations = (target, numberOfCells, type = SUM, requiresDoubl
 
 // assumes previous valid combinations and the new pip value that you added.
 export const updateCombinations = (previousCombinations, addedValue, modifyPartCounts = false) => {
-    if (!previousCombinations)
+    if (!previousCombinations || previousCombinations.size === 1)
         return;
     let newCombinations = new Set();
     let unusedPipsValues = new Set([0, 1, 2, 3, 4, 5, 6]);
