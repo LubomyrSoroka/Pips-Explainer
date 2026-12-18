@@ -49,7 +49,7 @@ export const rule_canOnlyBePlacedInOneArea = (originalConditionsPointer, origina
 }
 
 
-export const findSinglePlacements = (originalConditionsPointer, originalRegionsPointer, dominoToPlacements, silenced) => {
+export const findSinglePlacements = (originalConditionsPointer, originalRegionsPointer, dominoToPlacements, silenced,pastOneDirectionFromDominoEliminationCells, pastSinglePlacementCells, pastIndicesToRegions) => {
     const foundAreasAndDominoes = [];
     for (const [domino, placements] of Object.entries(dominoToPlacements)) {
         // if it's 0, then the configuration is invalid... this can be a useful alternative to the current to add to checking invalid configs.
@@ -77,6 +77,7 @@ export const findSinglePlacements = (originalConditionsPointer, originalRegionsP
                 --dominoPartCounts[JSON.parse(domino)[index1]];
             if(!originalConditionsPointer[otherIndices.join(',')]?.combinations || originalConditionsPointer[otherIndices.join(',')].combinations.size > 1)
                 --dominoPartCounts[JSON.parse(domino)[index2]];
+            // this could return INVALID_CONFIGURATION (if you are in an alternate path)
             updateRegions();
 
             // this value is used for checking if something is out of bounds.
@@ -84,12 +85,19 @@ export const findSinglePlacements = (originalConditionsPointer, originalRegionsP
             validIndices.delete(`${placements[0].cell[0]},${placements[0].cell[1]}`);
             validIndices.delete(`${otherIndices[0]},${otherIndices[1]}`);
 
+            // should be pushed even if not slienced (so that alternate paths can display it)
+            pastOneDirectionFromDominoEliminationCells.push()
+            pastIndicesToRegions.push(originalConditionsPointer);
             updateStructure(silenced);
             if (!silenced) {
                 const singlePlacementCells = Array.from(validCellsToDirections).filter(([cell, directions]) => directions.length === 1);
                 const placement = { dominoEntry, reasoning: reasoningOnlyOneArea, singlePlacementCells }
 
                 finalSolution.push(placement);
+
+                //pastOneDirectionFromDominoEliminationCells.push(oneDirectionFromDominoEliminationCells);
+                //pastSinglePlacementCells.push(singlePlacementCells);
+
                 updateDominoesPerCell(JSON.parse(domino), [placements[0].cell, otherIndices], originalConditionsPointer, originalRegionsPointer);
             }
             //foundPlacements.push(placement);
@@ -99,6 +107,6 @@ export const findSinglePlacements = (originalConditionsPointer, originalRegionsP
     }
 
     resetIndicesAndRegions(originalConditionsPointer, originalRegionsPointer)
-    return { foundPlacements: foundAreasAndDominoes }
+    return { foundPlacements: foundAreasAndDominoes}
 
 }

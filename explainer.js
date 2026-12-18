@@ -592,6 +592,7 @@ export let foundDominoes = [];
 const rule_canOnlyBePlacedByOneDomino = (dominoes, silenced = false) => {
     const dominoToPlacements = [];
 
+    let pastIndicesToRegions = [];
     let pastSinglePlacementCells = [];
     let pastOneDirectionFromDominoEliminationCells = [];
     let foundAreasAndDominoes = [];
@@ -757,6 +758,7 @@ const rule_canOnlyBePlacedByOneDomino = (dominoes, silenced = false) => {
             }
             pastOneDirectionFromDominoEliminationCells.push(oneDirectionFromDominoEliminationCells);
             pastSinglePlacementCells.push(singlePlacementCells);
+            pastIndicesToRegions.push(indicesToRegion);
             foundAreasAndDominoes.push(dominoEntry);
             foundDominoes.push(validDomino);
         }
@@ -777,7 +779,6 @@ const rule_canOnlyBePlacedByOneDomino = (dominoes, silenced = false) => {
 
     // but this isn't the same as what it was doing before because when it loops through the dominoes, it checks if 
     // the domino has been used before... 
-
     // for(const savedDominoEntry of savedDominoEntries){
     //     const [i, j] = savedDominoEntry.cell;
     //     let otherIndices = getOtherIndex([i, j], savedDominoEntry.direction);
@@ -799,12 +800,11 @@ const rule_canOnlyBePlacedByOneDomino = (dominoes, silenced = false) => {
 
     if (foundAreasAndDominoes.length === 0) {
         // only call the findOneArea rule if you didn't manage to find anything from the oneDomino rule
-        const result = findSinglePlacements(indicesToRegion, regions, dominoToPlacements, silenced)
+        const result = findSinglePlacements(indicesToRegion, regions, dominoToPlacements, silenced, pastOneDirectionFromDominoEliminationCells, pastSinglePlacementCells, pastIndicesToRegions)
         if (result?.type === INVALID_ARRANGEMENT)
             return { type: INVALID_ARRANGEMENT }
         else{
             foundAreasAndDominoes = result?.foundPlacements;
-
             const possibilitesWithDominoes = Object.keys(dominoToPlacements).map(key => {
                     const placements = dominoToPlacements[key];
                     placements.forEach(placement => {
@@ -821,7 +821,7 @@ const rule_canOnlyBePlacedByOneDomino = (dominoes, silenced = false) => {
     // indicesToRegion = originalIndicesToRegionValue;
     // regions = originalRegionsValue;
 
-    return { foundPlacements: foundAreasAndDominoes, possiblePlacements: possibleDominoPlacementsSmallest, pastSinglePlacementCells, pastOneDirectionFromDominoEliminationCells, allPossibleDominoPlacements};
+    return { foundPlacements: foundAreasAndDominoes, possiblePlacements: possibleDominoPlacementsSmallest, pastSinglePlacementCells, pastOneDirectionFromDominoEliminationCells, allPossibleDominoPlacements, pastIndicesToRegions};
 }
 
 
@@ -939,11 +939,13 @@ const lookAhead = (leastOptionsPlacement, allPossiblePlacements) => {
 
             currentNode.singlePlacementCells = Array.from(validCellsToDirections).filter(([cell, directions]) => directions.length === 1);
             currentNode.oneDirectionFromDominoEliminationCells = oneDirectionFromDominoEliminationCells;
+            currentNode.indicesToRegion = indicesToRegion;
 
             let result = runRules(true) // if any of the rules fail, then this option must not be possible
 
             currentNode.pastSinglePlacementCells = result?.pastSinglePlacementCells;
             currentNode.pastOneDirectionFromDominoEliminationCells = result?.pastOneDirectionFromDominoEliminationCells;
+            currentNode.pastIndicesToRegions = result?.pastIndicesToRegions;
 
             // I'm resetting some of the values here and some of them elsewhere...
             willBePlaced = originalWillBePlaced;
@@ -1250,6 +1252,7 @@ const runUntilNoDefinitePlacements = (silenced) => {
     const allFoundPlacements = [];
     const allSinglePlacementCells = [];
     const allOneDirectionFromDominoEliminationCells = [];
+    const allIndicesToRegions = [];
     do {
         result = rule_canOnlyBePlacedByOneDomino(dominoes, silenced);
         if (result?.type === INVALID_ARRANGEMENT)
@@ -1278,16 +1281,19 @@ const runUntilNoDefinitePlacements = (silenced) => {
         allFoundPlacements.push(...result.foundPlacements);
         allSinglePlacementCells.push(...result.pastSinglePlacementCells);
         allOneDirectionFromDominoEliminationCells.push(...result.pastOneDirectionFromDominoEliminationCells);
+        allIndicesToRegions.push(...result.pastIndicesToRegions);
 
     } while (result.foundPlacements.length > 0 && canPlaceDomino());
     allSinglePlacementCells.push(...(result.pastSinglePlacementCells || []));
     allFoundPlacements.push(...(result.lastPlacements || []));
     allOneDirectionFromDominoEliminationCells.push(...(result.pastOneDirectionFromDominoEliminationCells || []));
+    allIndicesToRegions.push(...(result.pastIndicesToRegions || []));
 
     result.pastSinglePlacementCells = allSinglePlacementCells;
     result.pastOneDirectionFromDominoEliminationCells = allOneDirectionFromDominoEliminationCells;
-
+    result.pastIndicesToRegions = allIndicesToRegions;
     result.foundPlacements = allFoundPlacements;
+
     return result;
 }
 

@@ -139,6 +139,7 @@ export const clickNext = async (direction) => {
 
                 putDominoOnBoard(child.value, INCORRECT);
                 drawHighlightedCellsAndStructure(null, child.oneDirectionFromDominoEliminationCells, child.singlePlacementCells)
+                currentIndicesToRegions = child.indicesToRegion;
 
                 for (const [index, placement] of (child.definitePlacements ?? []).entries()) {
                 //for (const placement of child.definitePlacements ?? []) {
@@ -158,6 +159,7 @@ export const clickNext = async (direction) => {
 
                     // retrieve the single placement cells from child.pastSinglePlacementCells
                     drawHighlightedCellsAndStructure(null, child?.pastOneDirectionFromDominoEliminationCells ? child?.pastOneDirectionFromDominoEliminationCells[index] : null, child?.pastSinglePlacementCells ? child?.pastSinglePlacementCells[index] : null);
+                    currentIndicesToRegions = child.pastIndicesToRegions[index];
                 }
                 // is it possible to have a reason but no cells to highlight?
                 if (child?.reason) {
